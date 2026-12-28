@@ -2,12 +2,14 @@ import type { MessageCatalog } from "./messages";
 import { readingFr } from "./reading.fr";
 import { practiceFr } from "./practice.fr";
 import { sharingFr } from "./sharing.fr";
+import { conjugationFr } from "./conjugation.fr";
 
 /** 法语界面文案；键集合、非空与占位符一致性由 messages.ts 校验。 */
 export const fr = {
   ...readingFr,
   ...practiceFr,
   ...sharingFr,
+  ...conjugationFr,
   "app.title": "Exercices de grammaire française",
   "app.internalTitle": "Exercices de grammaire française · version interne",
 

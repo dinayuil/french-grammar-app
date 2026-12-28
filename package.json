@@ -26,6 +26,7 @@
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/share": "^8.0.3",
     "@tauri-apps/api": "^2.12.4",
+    "french-verbs-list": "^0.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

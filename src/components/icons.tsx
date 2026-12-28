@@ -106,7 +106,28 @@ export function PlayIcon({ className = "lesson-play-icon" }: IconProps) {
   );
 }
 
-export type NavIconName = "practice" | "library" | "stats" | "settings";
+export function StarIcon({
+  filled = false,
+  className = "icon",
+}: IconProps & { filled?: boolean }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12 2.7l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.5 6.2 20.6l1.1-6.5L2.6 9.5l6.5-.9z" />
+    </svg>
+  );
+}
+
+export type NavIconName = "practice" | "library" | "conjugation" | "stats" | "settings";
 
 export function NavIcon({
   name,
@@ -136,6 +157,14 @@ export function NavIcon({
       <svg {...common}>
         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
         <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    );
+  }
+  if (name === "conjugation") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 10h18M9 10v10" />
       </svg>
     );
   }
