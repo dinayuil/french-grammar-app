@@ -288,3 +288,29 @@ export function streakFor(
 export function levelFor(xp: number): number {
   return Math.floor(xp / XP_PER_LEVEL) + 1;
 }
+
+/**
+ * 变位练习计分:写入当日 `earnedQids`（命名空间 `conj:`），同一天同一词形只计一次 XP。
+ * 不改动 `progress.mistakes` 或 `progress.lessons`，保持 v1 备份与 WebDAV 同步完全兼容。
+ */
+export function applyConjugationXp(
+  progress: Progress,
+  date: string,
+  itemKey: string,
+  amount = XP_PER_CORRECT
+): Progress {
+  if (amount <= 0) return progress;
+  const qid = `conj:${itemKey}`;
+  const prev = progress.days[date] ?? emptyDay();
+  if (prev.earnedQids.includes(qid)) return progress;
+  const day: DayRecord = {
+    ...prev,
+    xp: prev.xp + amount,
+    earnedQids: [...prev.earnedQids, qid],
+  };
+  return {
+    ...progress,
+    xp: progress.xp + amount,
+    days: { ...progress.days, [date]: day },
+  };
+}

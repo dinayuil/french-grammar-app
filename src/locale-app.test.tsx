@@ -118,8 +118,8 @@ test("切换语言停留在当前视图并保留视图内状态，不写 Progres
   mountApp();
 
   expect(nav().getAttribute("aria-label")).toBe("主导航");
-  expect(navLabels()).toEqual(["练习", "讲解", "统计", "设置"]);
-  expect(nav().children).toHaveLength(4);
+  expect(navLabels()).toEqual(["练习", "讲解", "变位", "统计", "设置"]);
+  expect(nav().children).toHaveLength(5);
   expect(languageOptions()).toBeNull();
 
   click(navByLabel("设置"));
@@ -135,7 +135,7 @@ test("切换语言停留在当前视图并保留视图内状态，不写 Progres
 
   chooseLanguage("fr");
 
-  expect(navLabels()).toEqual(["Exercices", "Cours", "Statistiques", "Réglages"]);
+  expect(navLabels()).toEqual(["Exercices", "Cours", "Conjugaison", "Statistiques", "Réglages"]);
   expect(nav().getAttribute("aria-label")).toBe("Navigation principale");
   expect(navByLabel("Réglages").getAttribute("aria-current")).toBe("page");
   expect(container.querySelector(".settings")).toBe(settings);
@@ -164,7 +164,7 @@ test("已保存法语时直接用法语界面，切回中文会保存手动偏�
 
   mountApp();
 
-  expect(navLabels()).toEqual(["Exercices", "Cours", "Statistiques", "Réglages"]);
+  expect(navLabels()).toEqual(["Exercices", "Cours", "Conjugaison", "Statistiques", "Réglages"]);
   expect(nav().getAttribute("aria-label")).toBe("Navigation principale");
   expect(document.documentElement.lang).toBe("fr");
   expect(document.title).toBe("Exercices de grammaire française");
@@ -173,7 +173,7 @@ test("已保存法语时直接用法语界面，切回中文会保存手动偏�
   expect(languageOption("fr").checked).toBe(true);
   chooseLanguage("zh-CN");
 
-  expect(navLabels()).toEqual(["练习", "讲解", "统计", "设置"]);
+  expect(navLabels()).toEqual(["练习", "讲解", "变位", "统计", "设置"]);
   expect(nav().getAttribute("aria-label")).toBe("主导航");
   expect(document.documentElement.lang).toBe("zh-CN");
   expect(document.title).toBe("法语语法练习");
@@ -208,7 +208,7 @@ test("仅中文版隐藏语言工具并保留法语偏好，完整语言包恢�
 
   click(navByLabel("设置"));
   expect(languageOptions()).toBeNull();
-  expect(navLabels()).toEqual(["练习", "讲解", "统计", "设置"]);
+  expect(navLabels()).toEqual(["练习", "讲解", "变位", "统计", "设置"]);
   expect(document.documentElement.lang).toBe("zh-CN");
   expect(document.title).toBe("法语语法练习");
   expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("fr");
@@ -221,7 +221,7 @@ test("仅中文版隐藏语言工具并保留法语偏好，完整语言包恢�
 
   mountApp();
 
-  expect(navLabels()).toEqual(["Exercices", "Cours", "Statistiques", "Réglages"]);
+  expect(navLabels()).toEqual(["Exercices", "Cours", "Conjugaison", "Statistiques", "Réglages"]);
   click(navByLabel("Réglages"));
   expect(languageOption("fr").checked).toBe(true);
   expect(document.documentElement.lang).toBe("fr");

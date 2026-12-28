@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadProgress, saveProgress, today } from "./storage";
-import { addStudySeconds, markSharePrompted, type StudyKind } from "./engine";
+import { addStudySeconds, applyConjugationXp, markSharePrompted, type StudyKind } from "./engine";
 import { CHAPTERS, SUPPORTED_LOCALES } from "./content";
 import { buildReviewLesson } from "./content/review";
 import { HomeView } from "./views/HomeView";
 import { LessonView } from "./views/LessonView";
 import { ReaderView } from "./views/ReaderView";
 import { LibraryView } from "./views/LibraryView";
+import { ConjugationView } from "./views/ConjugationView";
 import { StatsView } from "./views/StatsView";
 import { SettingsView } from "./views/SettingsView";
+import {
+  clearConjugationMistakes,
+  loadConjugationState,
+  recordConjugationResult,
+  recordRecentVerb,
+  saveConjugationState,
+  toggleBookmark,
+  updateConjugationPrefs,
+  type ConjugationState,
+} from "./conjugation/storage";
+import type { TenseKey } from "./conjugation/types";
 import { GoalReachedDialog } from "./components/GoalReachedDialog";
 import { NavIcon } from "./components/icons";
 import { LocaleProvider, useLocale } from "./i18n/LocaleProvider";
@@ -53,6 +65,13 @@ type View =
       from: "library" | "home";
     }
   | { name: "library" }
+  | {
+      name: "conjugation";
+      subview?: "hub" | "detail" | "practice";
+      verb?: string;
+      pronominal?: boolean;
+      highlightTense?: TenseKey;
+    }
   | { name: "review" }
   | { name: "stats" }
   | { name: "settings" };
@@ -101,11 +120,23 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
   const [progress, setProgress] = useState<Progress>(() => loadProgress());
   const progressRef = useRef(progress);
   const [libraryQuery, setLibraryQuery] = useState("");
+  const [conjugationQuery, setConjugationQuery] = useState("");
+  const [conjugationState, setConjugationState] = useState<ConjugationState>(() =>
+    loadConjugationState()
+  );
   const [libraryExpanded, setLibraryExpanded] = useState<Set<string>>(
     () => new Set()
   );
   const libraryScrollTop = useRef(0);
   const previousLocaleRef = useRef(locale);
+
+  const updateConjugation = (updater: (prev: ConjugationState) => ConjugationState) => {
+    setConjugationState((prev) => {
+      const next = updater(prev);
+      saveConjugationState(next);
+      return next;
+    });
+  };
 
   // 语言切换后讲解搜索索引与结果都属于旧语言：只清空查询，保留路由、目录
   // 展开、阅读位置和练习/作答状态；阅读器内部查询由阅读页按同一事件清理。
@@ -113,6 +144,7 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
     if (previousLocaleRef.current === locale) return;
     previousLocaleRef.current = locale;
     setLibraryQuery("");
+    setConjugationQuery("");
   }, [locale]);
   const [goalDialogProgress, setGoalDialogProgress] = useState<Progress | null>(null);
   /** 同步控制器就绪后,把本地学习变更登记为待同步;远端应用不经过这里。 */
@@ -162,7 +194,10 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
     getProgress: () => progressRef.current,
     applyProgress: applyRemoteProgress,
     interactionActive:
-      view.name === "lesson" || view.name === "review" || view.name === "reader",
+      view.name === "lesson" ||
+      view.name === "review" ||
+      view.name === "reader" ||
+      (view.name === "conjugation" && view.subview === "practice"),
   });
 
   // 原生容器启动时检查一次更新;网页版返回 null,首页和设置页都不显示入口。
@@ -378,6 +413,50 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         </div>
       );
     }
+  } else if (view.name === "conjugation") {
+    body = (
+      <ConjugationView
+        state={conjugationState}
+        soundEnabled={progress.sound}
+        query={conjugationQuery}
+        onQueryChange={setConjugationQuery}
+        subview={view.subview ?? "hub"}
+        activeVerb={view.verb}
+        activePronominal={view.pronominal}
+        highlightTense={view.highlightTense}
+        onNavigate={(next) => setView({ name: "conjugation", ...next })}
+        onUpdatePrefs={(patch) => updateConjugation((prev) => updateConjugationPrefs(prev, patch))}
+        onToggleBookmark={(infinitive) =>
+          updateConjugation((prev) => toggleBookmark(prev, infinitive))
+        }
+        onRecordRecent={(infinitive) =>
+          updateConjugation((prev) => recordRecentVerb(prev, infinitive))
+        }
+        onRecordResult={(q, correct) =>
+          updateConjugation((prev) =>
+            recordConjugationResult(
+              prev,
+              {
+                infinitive: q.infinitive,
+                pronominal: q.pronominal,
+                aux: q.aux,
+                tenseKey: q.tenseKey,
+                personIndex: q.personIndex,
+              },
+              correct,
+              today()
+            )
+          )
+        }
+        onClearMistakes={() => updateConjugation((prev) => clearConjugationMistakes(prev))}
+        onAwardXp={(itemKey) => {
+          const np = applyConjugationXp(progressRef.current, today(), itemKey);
+          updateProgress(np);
+        }}
+        onSessionComplete={() => handleSettlement(progressRef.current)}
+        onStudyTick={handleStudyTick}
+      />
+    );
   } else if (view.name === "stats") {
     body = <StatsView progress={progress} onShare={shareStats} />;
   } else {
@@ -395,6 +474,7 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
 
   const isPractice = view.name === "home" || view.name === "lesson" || view.name === "review";
   const isLibrary = view.name === "library" || view.name === "reader";
+  const isConjugation = view.name === "conjugation";
 
   return (
     <div className="app">
@@ -421,6 +501,18 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         >
           <NavIcon name="library" />
           <span>{t("nav.library")}</span>
+        </button>
+        <button
+          className={`nav-item ${isConjugation ? "active" : ""}`}
+          type="button"
+          aria-current={isConjugation ? "page" : undefined}
+          onClick={() => {
+            setView({ name: "conjugation", subview: "hub" });
+            window.scrollTo({ top: 0, left: 0 });
+          }}
+        >
+          <NavIcon name="conjugation" />
+          <span>{t("nav.conjugation")}</span>
         </button>
         <button
           className={`nav-item ${view.name === "stats" ? "active" : ""}`}

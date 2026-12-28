@@ -68,9 +68,15 @@ afterEach(() => {
 });
 
 describe("App 底部导航与讲解库目录", () => {
-  test("底部导航四项，讲解打开 library 并高亮", () => {
+  test("底部导航五项，讲解打开 library 并高亮", () => {
     act(() => root.render(<App />));
-    expect($$(".nav-item").map((el) => el.textContent)).toEqual(["练习", "讲解", "统计", "设置"]);
+    expect($$(".nav-item").map((el) => el.textContent)).toEqual([
+      "练习",
+      "讲解",
+      "变位",
+      "统计",
+      "设置",
+    ]);
 
     const libraryNav = $$(".nav-item").find((el) => el.textContent === "讲解")!;
     click(libraryNav);

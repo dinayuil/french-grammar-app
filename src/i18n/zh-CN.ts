@@ -1,6 +1,7 @@
 import { readingZhCN } from "./reading.zh-CN";
 import { practiceZhCN } from "./practice.zh-CN";
 import { sharingZhCN } from "./sharing.zh-CN";
+import { conjugationZhCN } from "./conjugation.zh-CN";
 
 /**
  * 中文界面文案。所有键必须先在此定义；法语目录必须逐键提供对应文案。
@@ -10,6 +11,7 @@ export const zhCN = {
   ...readingZhCN,
   ...practiceZhCN,
   ...sharingZhCN,
+  ...conjugationZhCN,
   "app.title": "法语语法练习",
   "app.internalTitle": "法语语法练习·内部版",
 
