@@ -471,6 +471,11 @@ describe("练习与设置语言切换", () => {
   test("法语隐藏翻译设置且不修改 Progress，切回中文恢复", () => {
     const onChange = vi.fn();
     act(() => root.render(<SettingsHarness onChange={onChange} />));
+    click(
+      container.querySelector(
+        '[data-settings-group="learning"] .settings-group-toggle'
+      )
+    );
 
     expect(
       $$(".option-btn").some((button) => button.textContent === "开启翻译")

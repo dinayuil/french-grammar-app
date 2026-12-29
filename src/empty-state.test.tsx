@@ -152,6 +152,7 @@ describe("App 导航与设置(不依赖题库是否为空)", () => {
     const settingsNav = [...$$(".nav-item")].find((el) => el.textContent?.includes("设置"));
     click(settingsNav ?? null);
     expect($$(".settings").length).toBe(1);
+    click(container.querySelector('[data-settings-group="learning"] .settings-group-toggle'));
 
     const goal120 = [...$$(".option-btn")].find((el) => el.textContent?.includes("120 XP"));
     click(goal120 ?? null);

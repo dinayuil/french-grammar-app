@@ -13,9 +13,14 @@ import { SettingsView } from "./views/SettingsView";
 import {
   clearConjugationMistakes,
   loadConjugationState,
+  markDailyPracticed,
+  markDailyStudied,
   recordConjugationResult,
   recordRecentVerb,
+  rerollDailyVerb,
+  resolveDailyVerb,
   saveConjugationState,
+  setDailyPool,
   toggleBookmark,
   updateConjugationPrefs,
   type ConjugationState,
@@ -71,6 +76,8 @@ type View =
       verb?: string;
       pronominal?: boolean;
       highlightTense?: TenseKey;
+      autoStartPractice?: boolean;
+      practiceNonce?: number;
     }
   | { name: "review" }
   | { name: "stats" }
@@ -128,6 +135,7 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
     () => new Set()
   );
   const libraryScrollTop = useRef(0);
+  const practiceNonceRef = useRef(0);
   const previousLocaleRef = useRef(locale);
 
   const updateConjugation = (updater: (prev: ConjugationState) => ConjugationState) => {
@@ -137,6 +145,17 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
       return next;
     });
   };
+
+  const todayKey = today();
+  const dailyResolved = resolveDailyVerb(conjugationState, todayKey);
+  const dailyEntry = dailyResolved.entry;
+  const dailyRecord = dailyResolved.record;
+
+  useEffect(() => {
+    if (!dailyResolved.changed) return;
+    setConjugationState(dailyResolved.state);
+    saveConjugationState(dailyResolved.state);
+  }, [dailyResolved.changed, dailyResolved.state]);
 
   // 语言切换后讲解搜索索引与结果都属于旧语言：只清空查询，保留路由、目录
   // 展开、阅读位置和练习/作答状态；阅读器内部查询由阅读页按同一事件清理。
@@ -265,6 +284,37 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
           setView({ name: "reader", chapterId, sectionId, from: "home" })
         }
         onOpenReview={() => setView({ name: "review" })}
+        dailyVerb={{
+          entry: dailyEntry,
+          record: dailyRecord,
+          onStudy: () => {
+            updateConjugation((prev) =>
+              markDailyStudied(
+                recordRecentVerb(prev, dailyEntry.infinitive),
+                today(),
+                dailyEntry.infinitive
+              )
+            );
+            setView({
+              name: "conjugation",
+              subview: "detail",
+              verb: dailyEntry.infinitive,
+              pronominal: dailyEntry.alwaysPronominal,
+            });
+          },
+          onPractice: () => {
+            practiceNonceRef.current += 1;
+            setView({
+              name: "conjugation",
+              subview: "practice",
+              verb: dailyEntry.infinitive,
+              pronominal: dailyEntry.alwaysPronominal,
+              autoStartPractice: true,
+              practiceNonce: practiceNonceRef.current,
+            });
+          },
+          onReroll: () => updateConjugation((prev) => rerollDailyVerb(prev, today())),
+        }}
       />
     );
   } else if (view.name === "library") {
@@ -424,6 +474,15 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         activeVerb={view.verb}
         activePronominal={view.pronominal}
         highlightTense={view.highlightTense}
+        autoStartPractice={view.autoStartPractice}
+        practiceNonce={view.practiceNonce}
+        dailyEntry={dailyEntry}
+        dailyRecord={dailyRecord}
+        onRerollDaily={() => updateConjugation((prev) => rerollDailyVerb(prev, today()))}
+        onChangeDailyPool={(pool) => updateConjugation((prev) => setDailyPool(prev, today(), pool))}
+        onMarkDailyStudied={(infinitive) =>
+          updateConjugation((prev) => markDailyStudied(prev, today(), infinitive))
+        }
         onNavigate={(next) => setView({ name: "conjugation", ...next })}
         onUpdatePrefs={(patch) => updateConjugation((prev) => updateConjugationPrefs(prev, patch))}
         onToggleBookmark={(infinitive) =>
@@ -433,8 +492,8 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
           updateConjugation((prev) => recordRecentVerb(prev, infinitive))
         }
         onRecordResult={(q, correct) =>
-          updateConjugation((prev) =>
-            recordConjugationResult(
+          updateConjugation((prev) => {
+            const recorded = recordConjugationResult(
               prev,
               {
                 infinitive: q.infinitive,
@@ -445,8 +504,9 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
               },
               correct,
               today()
-            )
-          )
+            );
+            return markDailyPracticed(recorded, today(), q.infinitive);
+          })
         }
         onClearMistakes={() => updateConjugation((prev) => clearConjugationMistakes(prev))}
         onAwardXp={(itemKey) => {
@@ -466,6 +526,10 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         onChange={updateProgress}
         themeChoice={themeChoice}
         onThemeChange={changeTheme}
+        dailyVerbPool={conjugationState.prefs.dailyPool}
+        onDailyVerbPoolChange={(pool) =>
+          updateConjugation((prev) => setDailyPool(prev, today(), pool))
+        }
         syncController={syncController}
         clientUpdates={clientUpdates}
       />

@@ -160,4 +160,67 @@ describe("conjugation app integration", () => {
     click(container.querySelector(".conj-model-card .conj-model-name"));
     expect(container.querySelector(".conj-detail")?.textContent).not.toMatch(/[\u4e00-\u9fff]/);
   });
+
+  it("shows daily random verb on HomeView and ConjugationView, supports reroll/study/practice", () => {
+    mount();
+    const homeDaily = container.querySelector(".home-daily-verb");
+    expect(homeDaily).not.toBeNull();
+    const initialVerb = container.querySelector(".home-daily-word")?.textContent;
+    expect(initialVerb).toBeTruthy();
+
+    // Reroll changes daily verb and persists in conjugation storage.
+    click(homeDaily!.querySelector(".home-daily-reroll"));
+    const rerolledVerb = container.querySelector(".home-daily-word")?.textContent;
+    expect(rerolledVerb).toBeTruthy();
+    expect(rerolledVerb).not.toBe(initialVerb);
+    const saved = JSON.parse(localStorage.getItem(CONJUGATION_STORAGE_KEY) ?? "{}");
+    expect(saved.daily?.infinitive).toBeTruthy();
+
+    // Study from HomeView opens verb table and marks studied.
+    click(homeDaily!.querySelector(".home-daily-actions .btn-secondary"));
+    expect(container.querySelector(".conj-detail")).not.toBeNull();
+    expect(container.querySelector(".conj-hero-verb")?.textContent).toBe(rerolledVerb);
+    const afterStudy = JSON.parse(localStorage.getItem(CONJUGATION_STORAGE_KEY) ?? "{}");
+    expect(afterStudy.daily?.studied).toBe(true);
+
+    // Back to Conjugation hub shows spotlight card with "今日已看".
+    click(container.querySelector(".conj-topbar .btn-secondary"));
+    expect(container.querySelector(".conj-daily-card")?.textContent).toContain("今日已看");
+    expect(container.querySelector(".conj-daily-verb")?.textContent).toBe(rerolledVerb);
+
+    // Launch daily practice directly from HomeView.
+    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "练习"));
+    click(container.querySelector(".home-daily-actions .btn-primary"));
+    expect(container.querySelector(".conj-quiz")).not.toBeNull();
+    expect(container.querySelector(".conj-quiz-verb")?.textContent).toBe(rerolledVerb);
+  });
+
+  it("hides Chinese glosses on daily verb cards in French locale", () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "fr");
+    mount();
+    expect(container.querySelector(".home-daily-verb")?.textContent).not.toMatch(/[\u4e00-\u9fff]/);
+    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "Conjugaison"));
+    expect(container.querySelector(".conj-daily-card")?.textContent).not.toMatch(/[\u4e00-\u9fff]/);
+  });
+
+  it("syncs daily verb pool selection between Settings and Conjugation hub", () => {
+    mount();
+    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "设置"));
+    click(container.querySelector('[data-settings-group="learning"] .settings-group-toggle'));
+
+    const poolGroup = container.querySelector('[role="radiogroup"][aria-label="每日随机动词范围"]');
+    expect(poolGroup).not.toBeNull();
+    const allBtn = [...poolGroup!.querySelectorAll("button")].find((b) => b.textContent === "全部动词");
+    expect(allBtn).toBeDefined();
+    click(allBtn);
+
+    const saved = JSON.parse(localStorage.getItem(CONJUGATION_STORAGE_KEY) ?? "{}");
+    expect(saved.prefs?.dailyPool).toBe("all");
+
+    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "变位"));
+    const hubAllBtn = [...container.querySelectorAll(".conj-daily-pool-btn")].find(
+      (b) => b.textContent === "全词库"
+    );
+    expect(hubAllBtn?.getAttribute("aria-pressed")).toBe("true");
+  });
 });

@@ -59,11 +59,29 @@ function fakeSyncController(): ClientSyncController {
   };
 }
 
+function openGroup(id: "appearance" | "learning" | "data" | "danger") {
+  const toggle = container.querySelector<HTMLButtonElement>(
+    `[data-settings-group="${id}"] .settings-group-toggle`
+  );
+  if (!toggle) throw new Error(`设置分组未找到: ${id}`);
+  if (toggle.getAttribute("aria-expanded") !== "true") click(toggle);
+}
+
 function shareContentButtons(): HTMLButtonElement[] {
+  openGroup("learning");
   const group = container.querySelector<HTMLElement>(
     '[role="radiogroup"][aria-label="分享卡内容"]'
   );
   if (!group) throw new Error("分享卡内容设置组未找到");
+  return Array.from(group.querySelectorAll<HTMLButtonElement>("button"));
+}
+
+function dailyPoolButtons(): HTMLButtonElement[] {
+  openGroup("learning");
+  const group = container.querySelector<HTMLElement>(
+    '[role="radiogroup"][aria-label="每日随机动词范围"]'
+  );
+  if (!group) throw new Error("每日随机动词范围设置组未找到");
   return Array.from(group.querySelectorAll<HTMLButtonElement>("button"));
 }
 
@@ -76,6 +94,7 @@ function click(element: HTMLElement) {
 describe("SettingsView 同步入口", () => {
   test("网页版没有同步控制器时不显示跨设备同步", () => {
     renderSettings(DEFAULT_PROGRESS);
+    openGroup("data");
     expect(container.textContent).not.toContain("跨设备同步");
     expect(container.querySelector("#sync-url")).toBeNull();
   });
@@ -92,6 +111,7 @@ describe("SettingsView 同步入口", () => {
         )
       )
     );
+    openGroup("data");
     expect(container.textContent).toContain("跨设备同步");
     expect(container.querySelector("#sync-url")).not.toBeNull();
     expect(container.textContent).not.toContain("网页版");
@@ -109,6 +129,7 @@ describe("SettingsView AI 披露", () => {
 describe("SettingsView 分享卡内容", () => {
   test("标题为分享卡内容,选项严格为经验、时间、都有", () => {
     renderSettings({ ...DEFAULT_PROGRESS, shareCardContent: "both" });
+    openGroup("learning");
 
     expect(container.textContent).toContain("分享卡内容");
     expect(shareContentButtons().map((button) => button.textContent)).toEqual([
@@ -180,5 +201,64 @@ describe("SettingsView 分享卡内容", () => {
     expect(buttons.find((button) => button.textContent === "都有")?.getAttribute("aria-checked")).toBe(
       "false"
     );
+  });
+});
+
+describe("SettingsView 分组折叠与每日动词范围", () => {
+  test("默认全部收起并展示摘要，支持独立展开收起与全部展开/收起", () => {
+    renderSettings({ ...DEFAULT_PROGRESS, dailyGoal: 60 });
+
+    const toggles = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(".settings-group-toggle")
+    );
+    expect(toggles).toHaveLength(4);
+    expect(toggles.every((btn) => btn.getAttribute("aria-expanded") === "false")).toBe(true);
+    expect(container.querySelectorAll(".settings-group-body")).toHaveLength(0);
+    expect(container.textContent).toContain("60 XP / 天");
+    expect(container.textContent).toContain("典范动词");
+
+    openGroup("appearance");
+    expect(container.querySelectorAll(".settings-group-body")).toHaveLength(1);
+    expect(
+      container.querySelector('[data-settings-group="appearance"] .settings-group-toggle')?.getAttribute(
+        "aria-expanded"
+      )
+    ).toBe("true");
+
+    const toggleAll = container.querySelector<HTMLButtonElement>(".settings-expand-all")!;
+    expect(toggleAll.textContent).toBe("全部展开");
+    click(toggleAll);
+    expect(container.querySelectorAll(".settings-group-body")).toHaveLength(4);
+    expect(toggleAll.textContent).toBe("全部收起");
+
+    click(toggleAll);
+    expect(container.querySelectorAll(".settings-group-body")).toHaveLength(0);
+    expect(toggleAll.textContent).toBe("全部展开");
+  });
+
+  test("每日随机动词范围支持典范/常用/全部三选一", () => {
+    const onPoolChange = vi.fn();
+    act(() =>
+      root.render(
+        withLocale(
+          <SettingsView
+            progress={DEFAULT_PROGRESS}
+            onChange={() => {}}
+            dailyVerbPool="models"
+            onDailyVerbPoolChange={onPoolChange}
+          />
+        )
+      )
+    );
+
+    const buttons = dailyPoolButtons();
+    expect(buttons.map((b) => b.textContent)).toEqual(["典范动词", "常用动词", "全部动词"]);
+    expect(buttons[0]?.getAttribute("aria-checked")).toBe("true");
+
+    click(buttons[2]!);
+    expect(onPoolChange).toHaveBeenCalledWith("all");
+
+    click(buttons[1]!);
+    expect(onPoolChange).toHaveBeenCalledWith("curated");
   });
 });

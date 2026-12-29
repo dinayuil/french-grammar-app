@@ -125,7 +125,17 @@ test("切换语言停留在当前视图并保留视图内状态，不写 Progres
   click(navByLabel("设置"));
   const settings = container.querySelector<HTMLElement>(".settings");
   expect(settings).not.toBeNull();
+  click(
+    container.querySelector<HTMLButtonElement>(
+      '[data-settings-group="appearance"] .settings-group-toggle'
+    )
+  );
   expect(languageOption("system").checked).toBe(true);
+  click(
+    container.querySelector<HTMLButtonElement>(
+      '[data-settings-group="danger"] .settings-group-toggle'
+    )
+  );
   click(
     [...container.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent === "清空进度"
@@ -170,6 +180,12 @@ test("已保存法语时直接用法语界面，切回中文会保存手动偏�
   expect(document.title).toBe("Exercices de grammaire française");
 
   click(navByLabel("Réglages"));
+  const appearanceToggle = container.querySelector<HTMLButtonElement>(
+    '[data-settings-group="appearance"] .settings-group-toggle'
+  );
+  if (appearanceToggle && appearanceToggle.getAttribute("aria-expanded") !== "true") {
+    click(appearanceToggle);
+  }
   expect(languageOption("fr").checked).toBe(true);
   chooseLanguage("zh-CN");
 
@@ -188,6 +204,11 @@ test("首次打开跟随法语系统，可固定中文并恢复跟随系统", ()
   expect(document.documentElement.lang).toBe("fr");
   expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
   click(navByLabel("Réglages"));
+  click(
+    container.querySelector<HTMLButtonElement>(
+      '[data-settings-group="appearance"] .settings-group-toggle'
+    )
+  );
   expect(languageOption("system").checked).toBe(true);
 
   chooseLanguage("zh-CN");
@@ -223,6 +244,12 @@ test("仅中文版隐藏语言工具并保留法语偏好，完整语言包恢�
 
   expect(navLabels()).toEqual(["Exercices", "Cours", "Conjugaison", "Statistiques", "Réglages"]);
   click(navByLabel("Réglages"));
+  const appearanceToggle = container.querySelector<HTMLButtonElement>(
+    '[data-settings-group="appearance"] .settings-group-toggle'
+  );
+  if (appearanceToggle && appearanceToggle.getAttribute("aria-expanded") !== "true") {
+    click(appearanceToggle);
+  }
   expect(languageOption("fr").checked).toBe(true);
   expect(document.documentElement.lang).toBe("fr");
   expect(document.title).toBe("Exercices de grammaire française");

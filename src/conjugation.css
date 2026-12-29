@@ -97,6 +97,208 @@
   background: var(--error-bg);
 }
 
+/* Daily random verb spotlight (Conjugation hub & Home sidebar) */
+.conj-daily-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--primary-border);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 160% at 100% 0%, var(--primary-soft) 0%, transparent 58%),
+    var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.conj-daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.conj-daily-meta,
+.home-daily-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.conj-daily-kicker,
+.home-daily-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-ink);
+}
+
+.conj-daily-date {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.conj-daily-status {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.conj-daily-status.is-seen {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.conj-daily-status.is-done {
+  background: var(--success-bg);
+  color: var(--green-ink);
+}
+
+.conj-daily-pool {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.conj-daily-pool-btn {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.conj-daily-pool-btn.is-active {
+  background: var(--surface);
+  color: var(--primary-ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.conj-daily-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.conj-daily-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.conj-daily-verb {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+  text-align: left;
+}
+
+.conj-daily-verb:hover {
+  color: var(--primary-ink);
+}
+
+.conj-daily-gloss {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.conj-daily-teaser {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--primary-ink);
+}
+
+.conj-daily-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.conj-daily-reroll-btn {
+  margin-left: auto;
+}
+
+.home-daily-verb {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.home-daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-daily-reroll {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-daily-reroll:hover {
+  border-color: var(--primary-border);
+  color: var(--primary-ink);
+}
+
+.home-daily-verb-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-daily-word {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.home-daily-gloss {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.home-daily-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.home-daily-actions .btn {
+  flex: 1;
+}
+
 /* Tabs */
 .conj-tabs {
   display: grid;
