@@ -110,6 +110,11 @@ describe("SettingsView 客户端更新入口", () => {
     );
     expect(container.textContent).toContain("客户端更新");
     expect(container.textContent).toContain("当前版本 1.2.3");
+    click(
+      container.querySelector(
+        '[data-settings-group="appearance"] .settings-group-toggle'
+      )!
+    );
     expect(container.textContent).toContain("界面语言");
   });
 });

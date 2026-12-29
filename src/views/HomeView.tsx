@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Chapter, Lesson, Progress } from "../types";
+import type { VerbEntry } from "../conjugation/types";
+import type { DailyVerbRecord } from "../conjugation/storage";
 import { today } from "../storage";
 import { streakFor } from "../engine";
 import { StreakFlame } from "../components/StreakFlame";
@@ -60,6 +62,14 @@ function lessonTitleForDisplay(
   return fallback;
 }
 
+export interface HomeDailyVerbProps {
+  entry: VerbEntry;
+  record: DailyVerbRecord;
+  onStudy: () => void;
+  onPractice: () => void;
+  onReroll: () => void;
+}
+
 interface Props {
   chapters: Chapter[];
   progress: Progress;
@@ -70,6 +80,7 @@ interface Props {
   onOpenCards: (chapterId: string, sectionId?: string) => void;
   onOpenReview: () => void;
   sectionMap?: SectionMap;
+  dailyVerb?: HomeDailyVerbProps;
 }
 
 export function HomeView({
@@ -82,6 +93,7 @@ export function HomeView({
   onOpenCards,
   onOpenReview,
   sectionMap = SECTION_MAP,
+  dailyVerb,
 }: Props) {
   const { locale, t } = useLocale();
   const [openChapter, setOpenChapter] = useState<string | null>(openChapterId ?? null);
@@ -374,6 +386,57 @@ export function HomeView({
             </span>
           )}
         </button>
+
+        {dailyVerb && (
+          <section className="home-daily-verb" aria-label={t("conj.daily.title")}>
+            <div className="home-daily-head">
+              <div className="home-daily-meta">
+                <span className="home-daily-label">{t("conj.daily.title")}</span>
+                {dailyVerb.record.practiced ? (
+                  <span className="conj-daily-status is-done">
+                    {t("conj.daily.status.practiced")}
+                  </span>
+                ) : dailyVerb.record.studied ? (
+                  <span className="conj-daily-status is-seen">
+                    {t("conj.daily.status.studied")}
+                  </span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className="home-daily-reroll"
+                aria-label={t("conj.daily.rerollAria")}
+                onClick={dailyVerb.onReroll}
+              >
+                {t("conj.daily.reroll")}
+              </button>
+            </div>
+            <div className="home-daily-verb-row">
+              <strong className="home-daily-word">
+                {dailyVerb.entry.displayInfinitive}
+              </strong>
+              {locale === "zh-CN" && dailyVerb.entry.glossZh && (
+                <span className="home-daily-gloss">{dailyVerb.entry.glossZh}</span>
+              )}
+            </div>
+            <div className="home-daily-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={dailyVerb.onStudy}
+              >
+                {t("conj.daily.study")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-small"
+                onClick={dailyVerb.onPractice}
+              >
+                {t("conj.daily.practice")}
+              </button>
+            </div>
+          </section>
+        )}
       </div>
 
       {!hasPlayableContent ? (

@@ -261,6 +261,7 @@ test("错题路径:重做补救全对 → 补发全对奖、3 星、错题清空
 test("设置页:改每日目标并持久化;统计页渲染 7 根柱子", () => {
   act(() => root.render(<App />));
   click($$(".bottom-nav button").filter((b) => b.textContent === "设置")[0]!);
+  click(container.querySelector('[data-settings-group="learning"] .settings-group-toggle')!);
   click($$(".option-btn")[1]!); // 60 XP 档
   expect(savedProgress().dailyGoal).toBe(60);
   click($$(".bottom-nav button").filter((b) => b.textContent === "统计")[0]!);
@@ -271,6 +272,7 @@ test("设置页:清空进度走二次确认,确认后回默认", () => {
   seed({ xp: 500 });
   act(() => root.render(<App />));
   click($$(".bottom-nav button").filter((b) => b.textContent === "设置")[0]!);
+  click(container.querySelector('[data-settings-group="danger"] .settings-group-toggle')!);
   click($$(".btn-danger-outline")[0]!);
   expect(container.textContent).toContain("确定清空全部进度");
   click($$(".btn-danger")[0]!);
@@ -300,6 +302,7 @@ test.skipIf(!isPublic)("public:清空进度不读取也不改写内部键", () =
   expect(readKeys).not.toContain(internalV1Key);
 
   click($$(".bottom-nav button").filter((b) => b.textContent === "设置")[0]!);
+  click(container.querySelector('[data-settings-group="danger"] .settings-group-toggle')!);
   const removeSpy = vi.spyOn(Storage.prototype, "removeItem");
   click($$(".btn-danger-outline")[0]!);
   click($$(".btn-danger")[0]!);
@@ -328,6 +331,8 @@ test("下一关导航:完成第一关后点「下一关」直接进入第二关�
 test("设置页:音效开关持久化,清空进度后恢复默认开启", () => {
   act(() => root.render(<App />));
   click($$(".bottom-nav button").filter((b) => b.textContent === "设置")[0]!);
+  click(container.querySelector('[data-settings-group="appearance"] .settings-group-toggle')!);
+  click(container.querySelector('[data-settings-group="danger"] .settings-group-toggle')!);
 
   click($$(".option-btn").find((b) => b.textContent?.includes("🔇"))!);
   expect(savedProgress().sound).toBe(false);
@@ -342,6 +347,7 @@ test("设置页:音效开关持久化,清空进度后恢复默认开启", () => 
 test("设置页:翻译开关与显示时机持久化", () => {
   act(() => root.render(<App />));
   click($$(".bottom-nav button").filter((b) => b.textContent === "设置")[0]!);
+  click(container.querySelector('[data-settings-group="learning"] .settings-group-toggle')!);
 
   click($$(".option-btn").find((b) => b.textContent === "关闭翻译")!);
   expect(savedProgress().translationEnabled).toBe(false);

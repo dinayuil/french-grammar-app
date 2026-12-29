@@ -122,6 +122,7 @@ test("词块题判分后显示完整目标句和翻译", () => {
 
 test("设置页:关闭翻译时时机禁用,开启后可选择答题前", () => {
   act(() => root.render(<SettingsHarness initial={DEFAULT_PROGRESS} />));
+  click(container.querySelector('[data-settings-group="learning"] .settings-group-toggle')!);
   click($$(".option-btn").find((b) => b.textContent === "关闭翻译")!);
   expect((($$(".option-btn").find((b) => b.textContent === "答题前显示")!) as HTMLButtonElement).disabled).toBe(true);
 

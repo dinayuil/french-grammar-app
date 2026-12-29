@@ -1,4 +1,12 @@
-import type { TenseKey } from "./types";
+import {
+  pickDeterministicDailyVerb,
+  pickRerolledDailyVerb,
+  type DailyVerbPool,
+} from "./daily";
+import { VERB_BY_INFINITIVE } from "./lexicon";
+import type { TenseKey, VerbEntry } from "./types";
+
+export type { DailyVerbPool };
 
 export const CONJUGATION_STORAGE_KEY: string =
   __FGE_EDITION__ === "internal"
@@ -18,6 +26,15 @@ export interface ConjugationPrefs {
   practiceCustomTenses: TenseKey[];
   practiceFormat: PracticeFormat;
   practiceCount: PracticeCount;
+  dailyPool: DailyVerbPool;
+}
+
+export interface DailyVerbRecord {
+  date: string;
+  infinitive: string;
+  rerolledFrom?: string[];
+  studied: boolean;
+  practiced: boolean;
 }
 
 export interface VerbMastery {
@@ -43,6 +60,8 @@ export interface ConjugationState {
   prefs: ConjugationPrefs;
   mastery: Record<string, VerbMastery>;
   mistakes: Record<string, ConjugationMistake>;
+  daily?: DailyVerbRecord;
+  dailyHistory: string[];
 }
 
 export const DEFAULT_CONJUGATION_PREFS: ConjugationPrefs = {
@@ -59,6 +78,7 @@ export const DEFAULT_CONJUGATION_PREFS: ConjugationPrefs = {
   ],
   practiceFormat: "mixed",
   practiceCount: 10,
+  dailyPool: "models",
 };
 
 export const DEFAULT_CONJUGATION_STATE: ConjugationState = {
@@ -67,9 +87,11 @@ export const DEFAULT_CONJUGATION_STATE: ConjugationState = {
   prefs: { ...DEFAULT_CONJUGATION_PREFS },
   mastery: {},
   mistakes: {},
+  dailyHistory: [],
 };
 
 const MAX_RECENT = 20;
+const MAX_DAILY_HISTORY = 30;
 
 export function mistakeKeyFor(
   infinitive: string,
@@ -112,7 +134,36 @@ export function loadConjugationState(): ConjugationState {
         rawPrefs.practiceCount === 5 || rawPrefs.practiceCount === 20
           ? rawPrefs.practiceCount
           : 10,
+      dailyPool:
+        rawPrefs.dailyPool === "curated" || rawPrefs.dailyPool === "all"
+          ? rawPrefs.dailyPool
+          : "models",
     };
+    const rawDaily = parsed.daily as Partial<DailyVerbRecord> | undefined;
+    const daily: DailyVerbRecord | undefined =
+      rawDaily &&
+      typeof rawDaily === "object" &&
+      typeof rawDaily.date === "string" &&
+      typeof rawDaily.infinitive === "string"
+        ? {
+            date: rawDaily.date,
+            infinitive: rawDaily.infinitive,
+            ...(Array.isArray(rawDaily.rerolledFrom)
+              ? {
+                  rerolledFrom: rawDaily.rerolledFrom
+                    .filter((x): x is string => typeof x === "string")
+                    .slice(0, MAX_DAILY_HISTORY),
+                }
+              : {}),
+            studied: Boolean(rawDaily.studied),
+            practiced: Boolean(rawDaily.practiced),
+          }
+        : undefined;
+    const dailyHistory = Array.isArray(parsed.dailyHistory)
+      ? parsed.dailyHistory
+          .filter((x): x is string => typeof x === "string")
+          .slice(0, MAX_DAILY_HISTORY)
+      : [];
     return {
       bookmarks: Array.isArray(parsed.bookmarks)
         ? parsed.bookmarks.filter((x): x is string => typeof x === "string")
@@ -129,6 +180,8 @@ export function loadConjugationState(): ConjugationState {
         parsed.mistakes && typeof parsed.mistakes === "object" && !Array.isArray(parsed.mistakes)
           ? parsed.mistakes
           : {},
+      ...(daily ? { daily } : {}),
+      dailyHistory,
     };
   } catch {
     return { ...DEFAULT_CONJUGATION_STATE, prefs: { ...DEFAULT_CONJUGATION_PREFS } };
@@ -219,4 +272,129 @@ export function recordConjugationResult(
 export function clearConjugationMistakes(state: ConjugationState): ConjugationState {
   if (Object.keys(state.mistakes).length === 0) return state;
   return { ...state, mistakes: {} };
+}
+
+export function resolveDailyVerb(
+  state: ConjugationState,
+  date: string
+): { state: ConjugationState; entry: VerbEntry; record: DailyVerbRecord; changed: boolean } {
+  const existing = state.daily;
+  if (existing && existing.date === date) {
+    const entry = VERB_BY_INFINITIVE.get(existing.infinitive);
+    if (entry) {
+      return { state, entry, record: existing, changed: false };
+    }
+  }
+
+  const prevHistory = state.dailyHistory ?? [];
+  const nextHistory =
+    existing?.infinitive && existing.date !== date
+      ? [existing.infinitive, ...prevHistory.filter((v) => v !== existing.infinitive)].slice(
+          0,
+          MAX_DAILY_HISTORY
+        )
+      : prevHistory;
+
+  const entry = pickDeterministicDailyVerb(date, state.prefs.dailyPool, nextHistory);
+  const record: DailyVerbRecord = {
+    date,
+    infinitive: entry.infinitive,
+    studied: false,
+    practiced: false,
+  };
+  return {
+    state: {
+      ...state,
+      daily: record,
+      dailyHistory: nextHistory,
+    },
+    entry,
+    record,
+    changed: true,
+  };
+}
+
+export function rerollDailyVerb(
+  state: ConjugationState,
+  date: string,
+  rng: () => number = Math.random
+): ConjugationState {
+  const resolved = resolveDailyVerb(state, date);
+  const current = resolved.record;
+  const rerolledFrom = [
+    current.infinitive,
+    ...(current.rerolledFrom ?? []).filter((v) => v !== current.infinitive),
+  ].slice(0, MAX_DAILY_HISTORY);
+  const nextEntry = pickRerolledDailyVerb(
+    resolved.state.prefs.dailyPool,
+    [...rerolledFrom, ...resolved.state.dailyHistory],
+    rng
+  );
+  const nextRecord: DailyVerbRecord = {
+    date,
+    infinitive: nextEntry.infinitive,
+    rerolledFrom,
+    studied: false,
+    practiced: false,
+  };
+  return {
+    ...resolved.state,
+    daily: nextRecord,
+  };
+}
+
+export function setDailyPool(
+  state: ConjugationState,
+  date: string,
+  pool: DailyVerbPool,
+  rng: () => number = Math.random
+): ConjugationState {
+  if (state.prefs.dailyPool === pool) return state;
+  const resolved = resolveDailyVerb(state, date);
+  const current = resolved.record;
+  const nextEntry = pickRerolledDailyVerb(
+    pool,
+    [current.infinitive, ...resolved.state.dailyHistory],
+    rng
+  );
+  return {
+    ...resolved.state,
+    prefs: { ...resolved.state.prefs, dailyPool: pool },
+    daily: {
+      date,
+      infinitive: nextEntry.infinitive,
+      studied: false,
+      practiced: false,
+    },
+  };
+}
+
+export function markDailyStudied(
+  state: ConjugationState,
+  date: string,
+  infinitive: string
+): ConjugationState {
+  const resolved = resolveDailyVerb(state, date);
+  if (resolved.record.infinitive !== infinitive || resolved.record.studied) {
+    return resolved.changed ? resolved.state : state;
+  }
+  return {
+    ...resolved.state,
+    daily: { ...resolved.record, studied: true },
+  };
+}
+
+export function markDailyPracticed(
+  state: ConjugationState,
+  date: string,
+  infinitive: string
+): ConjugationState {
+  const resolved = resolveDailyVerb(state, date);
+  if (resolved.record.infinitive !== infinitive || resolved.record.practiced) {
+    return resolved.changed ? resolved.state : state;
+  }
+  return {
+    ...resolved.state,
+    daily: { ...resolved.record, practiced: true },
+  };
 }

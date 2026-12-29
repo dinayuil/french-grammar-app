@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getDailyVerbTeaser } from "../conjugation/daily";
 import {
   ALPHABET_LETTERS,
   ALL_VERBS,
@@ -11,11 +12,11 @@ import {
 } from "../conjugation/lexicon";
 import type { PracticeConfig } from "../conjugation/practice";
 import { reverseLookup, searchVerbs } from "../conjugation/search";
-import type { ConjugationState } from "../conjugation/storage";
+import type { ConjugationState, DailyVerbPool, DailyVerbRecord } from "../conjugation/storage";
 import { MOODS, TENSE_BY_KEY } from "../conjugation/tenses";
 import type { TenseKey, VerbEntry, VerbGroup } from "../conjugation/types";
 import { useLocale } from "../i18n/LocaleProvider";
-import { formatNumber } from "../i18n/format";
+import { formatDate, formatNumber } from "../i18n/format";
 import { SearchIcon, StarIcon } from "../components/icons";
 import { ConjugationTableView } from "./ConjugationTableView";
 import { ConjugationPracticeView } from "./ConjugationPracticeView";
@@ -34,11 +35,20 @@ interface Props {
   activeVerb?: string;
   activePronominal?: boolean;
   highlightTense?: TenseKey;
+  autoStartPractice?: boolean;
+  practiceNonce?: number;
+  dailyEntry?: VerbEntry;
+  dailyRecord?: DailyVerbRecord;
+  onRerollDaily?: () => void;
+  onChangeDailyPool?: (pool: DailyVerbPool) => void;
+  onMarkDailyStudied?: (infinitive: string) => void;
   onNavigate: (next: {
     subview: "hub" | "detail" | "practice";
     verb?: string;
     pronominal?: boolean;
     highlightTense?: TenseKey;
+    autoStartPractice?: boolean;
+    practiceNonce?: number;
   }) => void;
   onUpdatePrefs: (patch: Partial<ConjugationState["prefs"]>) => void;
   onToggleBookmark: (infinitive: string) => void;
@@ -61,6 +71,13 @@ export function ConjugationView({
   activeVerb,
   activePronominal,
   highlightTense,
+  autoStartPractice,
+  practiceNonce,
+  dailyEntry,
+  dailyRecord,
+  onRerollDaily,
+  onChangeDailyPool,
+  onMarkDailyStudied,
   onNavigate,
   onUpdatePrefs,
   onToggleBookmark,
@@ -80,6 +97,7 @@ export function ConjugationView({
     config: PracticeConfig;
     autoStart: boolean;
     nonce: number;
+    fromExternalNonce?: number;
   } | null>(null);
   const previousLocaleRef = useRef(locale);
 
@@ -124,6 +142,7 @@ export function ConjugationView({
     tenseKey?: TenseKey
   ) => {
     onRecordRecent(infinitive);
+    onMarkDailyStudied?.(infinitive);
     // If jumping to a literary tense from reverse lookup, auto-expand full table + literary tenses.
     if (tenseKey) {
       const meta = TENSE_BY_KEY[tenseKey];
@@ -145,6 +164,7 @@ export function ConjugationView({
       config,
       autoStart,
       nonce: (prev?.nonce ?? 0) + 1,
+      fromExternalNonce: practiceNonce,
     }));
     onNavigate({ subview: "practice" });
   };
@@ -191,13 +211,33 @@ export function ConjugationView({
 
   // ---- PRACTICE SUBVIEW ----
   if (subview === "practice") {
+    const effectivePracticeLaunch =
+      practiceNonce !== undefined &&
+      activeVerb &&
+      practiceLaunch?.fromExternalNonce !== practiceNonce
+        ? {
+            config: {
+              target: {
+                kind: "verb" as const,
+                infinitive: activeVerb,
+                pronominal: Boolean(activePronominal),
+              },
+              tenseScope: state.prefs.practiceScope,
+              customTenses: state.prefs.practiceCustomTenses,
+              format: state.prefs.practiceFormat,
+              count: state.prefs.practiceCount,
+            },
+            autoStart: Boolean(autoStartPractice),
+            nonce: practiceNonce,
+          }
+        : practiceLaunch;
     return (
       <ConjugationPracticeView
-        key={practiceLaunch?.nonce ?? 0}
+        key={effectivePracticeLaunch?.nonce ?? 0}
         state={state}
         soundEnabled={soundEnabled}
-        initialConfig={practiceLaunch?.config ?? null}
-        autoStart={practiceLaunch?.autoStart ?? false}
+        initialConfig={effectivePracticeLaunch?.config ?? null}
+        autoStart={effectivePracticeLaunch?.autoStart ?? false}
         onUpdatePrefs={onUpdatePrefs}
         onRecordResult={onRecordResult}
         onAwardXp={onAwardXp}
@@ -382,6 +422,129 @@ export function ConjugationView({
         </div>
       ) : (
         <>
+          {dailyEntry && dailyRecord && (
+            <section className="conj-daily-card" aria-label={t("conj.daily.title")}>
+              <div className="conj-daily-head">
+                <div className="conj-daily-meta">
+                  <span className="conj-daily-kicker">{t("conj.daily.title")}</span>
+                  <span className="conj-daily-date">
+                    {formatDate(locale, `${dailyRecord.date}T00:00:00`, {
+                      month: "2-digit",
+                      day: "2-digit",
+                    })}
+                  </span>
+                  {dailyRecord.practiced ? (
+                    <span className="conj-daily-status is-done">
+                      {t("conj.daily.status.practiced")}
+                    </span>
+                  ) : dailyRecord.studied ? (
+                    <span className="conj-daily-status is-seen">
+                      {t("conj.daily.status.studied")}
+                    </span>
+                  ) : null}
+                </div>
+                {onChangeDailyPool && (
+                  <div
+                    className="conj-daily-pool"
+                    role="group"
+                    aria-label={t("conj.daily.poolAria")}
+                  >
+                    <button
+                      type="button"
+                      className={`conj-daily-pool-btn${state.prefs.dailyPool === "models" ? " is-active" : ""}`}
+                      aria-pressed={state.prefs.dailyPool === "models"}
+                      onClick={() => onChangeDailyPool("models")}
+                    >
+                      {t("conj.daily.pool.models")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`conj-daily-pool-btn${state.prefs.dailyPool === "curated" ? " is-active" : ""}`}
+                      aria-pressed={state.prefs.dailyPool === "curated"}
+                      onClick={() => onChangeDailyPool("curated")}
+                    >
+                      {t("conj.daily.pool.curated")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`conj-daily-pool-btn${state.prefs.dailyPool === "all" ? " is-active" : ""}`}
+                      aria-pressed={state.prefs.dailyPool === "all"}
+                      onClick={() => onChangeDailyPool("all")}
+                    >
+                      {t("conj.daily.pool.all")}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const model = MODEL_BY_ID[dailyEntry.modelId];
+                const teaser = getDailyVerbTeaser(dailyEntry);
+                return (
+                  <div className="conj-daily-body">
+                    <div className="conj-daily-title-row">
+                      <button
+                        type="button"
+                        className="conj-daily-verb"
+                        onClick={() =>
+                          openVerbTable(dailyEntry.infinitive, dailyEntry.alwaysPronominal)
+                        }
+                      >
+                        {dailyEntry.displayInfinitive}
+                      </button>
+                      <span className="conj-mini-tag">
+                        {t("conj.badge.model", { num: model.number, name: model.infinitive })}
+                      </span>
+                    </div>
+                    {locale === "zh-CN" && dailyEntry.glossZh && (
+                      <p className="conj-daily-gloss">{dailyEntry.glossZh}</p>
+                    )}
+                    <p className="conj-daily-teaser">
+                      {teaser.presentSnippets.join(" · ")}
+                      {teaser.participle
+                        ? ` · ${t("conj.daily.teaserPp", { pp: teaser.participle })}`
+                        : ""}
+                    </p>
+                  </div>
+                );
+              })()}
+
+              <div className="conj-daily-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  onClick={() =>
+                    openVerbTable(dailyEntry.infinitive, dailyEntry.alwaysPronominal)
+                  }
+                >
+                  {t("conj.daily.study")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-small"
+                  onClick={() =>
+                    openVerbPractice(
+                      dailyEntry.infinitive,
+                      Boolean(dailyEntry.alwaysPronominal)
+                    )
+                  }
+                >
+                  {t("conj.daily.practice")}
+                </button>
+                {onRerollDaily && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small conj-daily-reroll-btn"
+                    aria-label={t("conj.daily.rerollAria")}
+                    onClick={onRerollDaily}
+                  >
+                    {t("conj.daily.reroll")}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
           <section className="conj-quick-actions">
             <button
               type="button"

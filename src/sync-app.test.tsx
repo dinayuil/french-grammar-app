@@ -181,6 +181,7 @@ describe("App 同步生命周期", () => {
     expect(syncHarness.adapterCalls).toBe(0);
 
     navByText("设置");
+    click(container.querySelector('[data-settings-group="data"] .settings-group-toggle'));
     expect(container.textContent).not.toContain("跨设备同步");
     expect(container.querySelector("#sync-url")).toBeNull();
   });
@@ -195,6 +196,7 @@ describe("App 同步生命周期", () => {
     expect(controller.disposed).toBe(false);
 
     navByText("设置");
+    click(container.querySelector('[data-settings-group="data"] .settings-group-toggle'));
     expect(container.textContent).toContain("跨设备同步");
     expect(container.querySelector("#sync-url")).not.toBeNull();
   });
@@ -228,6 +230,7 @@ describe("App 同步生命周期", () => {
     const controller = lastController();
 
     navByText("设置");
+    click(container.querySelector('[data-settings-group="learning"] .settings-group-toggle'));
     const goal = [...container.querySelectorAll<HTMLButtonElement>(".option-btn")].find(
       (button) => button.textContent?.includes("60 XP / 天")
     );

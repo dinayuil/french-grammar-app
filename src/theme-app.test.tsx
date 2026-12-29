@@ -60,6 +60,10 @@ function openSettings() {
   const button = $$(".bottom-nav button").find((b) => b.textContent === "设置");
   expect(button).toBeDefined();
   click(button!);
+  const appearance = container.querySelector('[data-settings-group="appearance"] .settings-group-toggle');
+  if (appearance && appearance.getAttribute("aria-expanded") !== "true") {
+    click(appearance);
+  }
 }
 
 function themeRadios() {

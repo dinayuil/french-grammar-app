@@ -1501,6 +1501,127 @@ body {
   color: var(--text-light);
 }
 
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.settings-heading {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.settings-expand-all {
+  flex-shrink: 0;
+}
+
+.settings-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-group {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.settings-group.is-open {
+  border-color: var(--primary-border);
+}
+
+.settings-group.is-danger.is-open {
+  border-color: var(--red);
+}
+
+.settings-group-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-group-toggle:hover {
+  background: var(--surface-muted);
+}
+
+.settings-group.is-open .settings-group-toggle {
+  background: var(--primary-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-group.is-danger.is-open .settings-group-toggle {
+  background: var(--error-bg);
+}
+
+.settings-group-toggle:focus-visible {
+  box-shadow: var(--focus-inset);
+  border-radius: 15px;
+}
+
+.settings-group-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-group-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.settings-group.is-danger .settings-group-title {
+  color: var(--red-ink);
+}
+
+.settings-group-summary {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.settings-group-body {
+  padding: 14px 16px 16px;
+}
+
+.settings-group-body > .settings-title:first-child,
+.settings-group-body > .language-settings:first-child .settings-title {
+  margin-top: 0;
+}
+
+.settings-group-body > .backup-section:first-child,
+.settings-group-body > .sync-section:first-child {
+  margin-top: 0;
+}
+
+.settings-pool-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .goal-presets {
   display: flex;
   gap: 10px;
