@@ -125,15 +125,17 @@ export function getHeader(
 }
 
 /**
- * 合法强 ETag:单个双引号包裹的 opaque-tag。
- * 拒绝 W/、*、裸值、逗号分隔列表、空格/控制字符和尾部垃圾。
- * 空标签 "" 在 RFC 语法上合法,保留。
+ * 合法强 ETag:
+ * 1. 标准 RFC 强 ETag:单个双引号包裹的 opaque-tag(允许空标签 "");
+ * 2. 单段无引号的安全不透明强 ETag(如坚果云等服务要求 If-Match 按原样字面匹配)。
+ * 严格拒绝 W/、w/、*、逗号分隔列表、空格/控制字符、单双引号混用及尾部垃圾。
  */
-const STRONG_ETAG_RE = /^"(?:[\u0021\u0023-\u007E\u0080-\u00FF])*"$/;
+const QUOTED_STRONG_ETAG_RE = /^"(?:[\u0021\u0023-\u007E\u0080-\u00FF])*"$/;
+const BARE_STRONG_ETAG_RE = /^[A-Za-z0-9._~:+=-]+$/;
 
 /**
- * 只有非空、非 W/ 的单个带引号 ETag 才能支撑条件写。
- * 返回 trim 后的原值(保留引号),其他情况返回 null。
+ * 只有非空、非 W/w/ 的单个强 ETag(带双引号或安全无引号裸值)才能支撑条件写。
+ * 返回 trim 后的原值(不加也不去引号),其他情况返回 null。
  */
 export function getStrongEtag(
   headers: Record<string, string> | undefined
@@ -141,7 +143,9 @@ export function getStrongEtag(
   const value = getHeader(headers, "etag");
   if (!value) return null;
   const etag = value.replace(/^[ \t]+|[ \t]+$/g, "");
-  return STRONG_ETAG_RE.test(etag) ? etag : null;
+  return QUOTED_STRONG_ETAG_RE.test(etag) || BARE_STRONG_ETAG_RE.test(etag)
+    ? etag
+    : null;
 }
 
 export function buildGetRequest(filename: string = syncFilename()): SyncRequest {
