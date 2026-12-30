@@ -106,20 +106,39 @@ describe("etag", () => {
     expect(getStrongEtag({})).toBeNull();
   });
 
-  test("只接受单个合法带双引号的强 ETag", () => {
+  test("只接受单个合法强 ETag(标准带引号或安全无引号裸值)", () => {
     expect(getStrongEtag({ ETag: '  "abc"  ' })).toBe('"abc"');
     expect(getStrongEtag({ ETag: '""' })).toBe('""');
     expect(getStrongEtag({ ETag: '"a,b"' })).toBe('"a,b"');
     expect(getStrongEtag({ ETag: '"a\\b"' })).toBe('"a\\b"');
+    expect(getStrongEtag({ ETag: '"\u00e9"' })).toBe('"\u00e9"');
+
+    // 无引号不透明强 ETag(原样保留,不补双引号)
+    expect(getStrongEtag({ ETag: "abc" })).toBe("abc");
+    expect(getStrongEtag({ ETag: "jManOzP0mpbVgzNC7ccLZg" })).toBe(
+      "jManOzP0mpbVgzNC7ccLZg"
+    );
+    expect(getStrongEtag({ ETag: "  umS_l_jAsXhq7ysryxNLrw  " })).toBe(
+      "umS_l_jAsXhq7ysryxNLrw"
+    );
+    expect(getStrongEtag({ ETag: "qbd-zzjLBH_88_BFoUU5WA" })).toBe(
+      "qbd-zzjLBH_88_BFoUU5WA"
+    );
+    expect(getStrongEtag({ ETag: "1735575939-457" })).toBe("1735575939-457");
 
     expect(getStrongEtag({ ETag: "*" })).toBeNull();
-    expect(getStrongEtag({ ETag: "abc" })).toBeNull();
     expect(getStrongEtag({ ETag: 'W/"abc"' })).toBeNull();
     expect(getStrongEtag({ ETag: 'w/"abc"' })).toBeNull();
+    expect(getStrongEtag({ ETag: "W/abc" })).toBeNull();
+    expect(getStrongEtag({ ETag: "w/abc" })).toBeNull();
     expect(getStrongEtag({ ETag: '"a", "b"' })).toBeNull();
     expect(getStrongEtag({ ETag: '"a","b"' })).toBeNull();
+    expect(getStrongEtag({ ETag: "a,b" })).toBeNull();
+    expect(getStrongEtag({ ETag: "a, b" })).toBeNull();
     expect(getStrongEtag({ ETag: '"a" trailing' })).toBeNull();
+    expect(getStrongEtag({ ETag: "a trailing" })).toBeNull();
     expect(getStrongEtag({ ETag: '"a"\r\nX: injected' })).toBeNull();
+    expect(getStrongEtag({ ETag: "a\r\nX: injected" })).toBeNull();
     expect(getStrongEtag({ ETag: '"a b"' })).toBeNull();
     expect(getStrongEtag({ ETag: '"\t"' })).toBeNull();
     expect(getStrongEtag({ ETag: '"\u0000"' })).toBeNull();
@@ -127,10 +146,12 @@ describe("etag", () => {
     expect(getStrongEtag({ ETag: '"\u007f"' })).toBeNull();
     expect(getStrongEtag({ ETag: '"\u0100"' })).toBeNull();
     expect(getStrongEtag({ ETag: '"\u4e2d"' })).toBeNull();
+    expect(getStrongEtag({ ETag: "中文" })).toBeNull();
     expect(getStrongEtag({ ETag: '"\uD800"' })).toBeNull();
     expect(getStrongEtag({ ETag: '"\uDC00"' })).toBeNull();
-    expect(getStrongEtag({ ETag: '"\u00e9"' })).toBe('"\u00e9"');
     expect(getStrongEtag({ ETag: "'abc'" })).toBeNull();
+    expect(getStrongEtag({ ETag: '"unclosed' })).toBeNull();
+    expect(getStrongEtag({ ETag: 'unclosed"' })).toBeNull();
   });
 
   test("header 查找大小写不敏感", () => {
@@ -156,13 +177,30 @@ describe("requests", () => {
     expect(overwrite.headers["If-None-Match"]).toBeUndefined();
     expect(parseSyncDocument(overwrite.body ?? "").progress).toEqual(PROGRESS);
 
+    const bareOverwrite = buildPutRequest(backup(), {
+      ifMatch: "umS_l_jAsXhq7ysryxNLrw",
+    });
+    expect(bareOverwrite.headers["If-Match"]).toBe("umS_l_jAsXhq7ysryxNLrw");
+
     const create = buildPutRequest(backup(), { ifNoneMatch: "*" });
     expect(create.headers["If-None-Match"]).toBe("*");
     expect(create.headers["If-Match"]).toBeUndefined();
   });
 
   test("构建 If-Match 时再次拒绝非单个强 ETag", () => {
-    for (const bad of ["*", 'W/"v1"', '"a", "b"', '"a b"', "v1", '"v1"\r\n']) {
+    for (const bad of [
+      "*",
+      'W/"v1"',
+      "W/v1",
+      "w/v1",
+      '"a", "b"',
+      "a,b",
+      '"a b"',
+      "a b",
+      "'v1'",
+      '"v1"\r\n',
+      "v1\r\n",
+    ]) {
       expect(() => buildPutRequest(backup(), { ifMatch: bad })).toThrow(SyncError);
     }
   });

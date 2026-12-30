@@ -639,6 +639,136 @@ describe("three-way comparison after a shared baseline", () => {
     expect(harness.controller.getSnapshot().status).toBe("error");
   });
 
+  test("无引号弱 ETag(W/abc) → 同样停止", async () => {
+    const harness = createHarness({ local: richProgress(40) });
+    await establishBaseline(harness);
+    harness.setLocal(richProgress(50));
+
+    const calls: SyncRequest[] = [];
+    const originalRequest = harness.adapter.request;
+    harness.adapter.request = vi.fn(async (request: SyncRequest) => {
+      calls.push(request);
+      const response = await originalRequest(request);
+      if (request.method === "GET") {
+        return {
+          ...response,
+          headers: { ...response.headers, ETag: "W/umS_l_jAsXhq7ysryxNLrw" },
+        };
+      }
+      return response;
+    });
+
+    await harness.controller.sync();
+
+    expect(calls.some((request) => request.method === "PUT")).toBe(false);
+    expect(harness.controller.getSnapshot().status).toBe("error");
+  });
+
+  test("无引号强 ETag(坚果云风格) → 原样回传 If-Match、确认写入并检测 412 冲突", async () => {
+    let remoteBackup = backup(richProgress(40));
+    let remoteEtag = "umS_l_jAsXhq7ysryxNLrw";
+    let local = richProgress(40);
+    let currentConfig: SyncConfig | null = { ...CONFIG };
+    let putCount = 0;
+    let simulateRaceBeforePut = false;
+    const requests: SyncRequest[] = [];
+    const storage = new MemoryStorage();
+
+    const adapter: SyncAdapter = {
+      readConfig: vi.fn(async () => currentConfig),
+      writeConfig: vi.fn(async (settings, password) => {
+        currentConfig = {
+          ...settings,
+          hasPassword:
+            password !== undefined || currentConfig?.hasPassword === true,
+        };
+      }),
+      disconnect: vi.fn(async () => {
+        currentConfig = null;
+      }),
+      request: vi.fn(async (request: SyncRequest): Promise<SyncResponse> => {
+        requests.push(request);
+        if (request.method === "MKCOL") {
+          return { status: 405, headers: {}, body: "" };
+        }
+        if (request.method === "PROPFIND") {
+          return {
+            status: 207,
+            headers: { "Content-Type": "application/xml" },
+            body: davCollectionXml(),
+          };
+        }
+        if (request.method === "GET") {
+          return {
+            status: 200,
+            headers: { Etag: remoteEtag },
+            body: envelope(remoteBackup),
+          };
+        }
+        putCount += 1;
+        if (simulateRaceBeforePut) {
+          simulateRaceBeforePut = false;
+          remoteBackup = backup(richProgress(70));
+          remoteEtag = "qbd-zzjLBH_88_BFoUU5WA";
+        }
+        // 严格按字面值匹配 If-Match(加引号或不匹配都返回 412)。
+        if (request.headers["If-Match"] !== remoteEtag) {
+          return { status: 412, headers: {}, body: "" };
+        }
+        const parsed = JSON.parse(request.body ?? "{}") as {
+          backup: ReturnType<typeof backup>;
+        };
+        remoteBackup = parsed.backup;
+        remoteEtag = "XFwHsWjVwt4_JDHecx8gvA";
+        // PUT 204 不返回 ETag,由 confirmWrite 再 GET 一次确认。
+        return { status: 204, headers: {}, body: "" };
+      }),
+    };
+
+    const controller = createSyncController({
+      adapter,
+      getProgress: () => local,
+      applyProgress: (progress) => {
+        local = progress;
+      },
+      storage,
+    });
+
+    await controller.initialize();
+    expect(controller.getSnapshot().status).toBe("synced");
+    expect(readSyncBaseline(storage, SETTINGS)?.etag).toBe("umS_l_jAsXhq7ysryxNLrw");
+
+    local = richProgress(50);
+    requests.length = 0;
+    await controller.sync();
+
+    expect(requests.map((request) => request.method)).toEqual([
+      "GET",
+      "PUT",
+      "GET",
+    ]);
+    const put = requests.find((request) => request.method === "PUT");
+    expect(put?.headers["If-Match"]).toBe("umS_l_jAsXhq7ysryxNLrw");
+    expect(controller.getSnapshot().status).toBe("synced");
+    expect(readSyncBaseline(storage, SETTINGS)?.etag).toBe("XFwHsWjVwt4_JDHecx8gvA");
+
+    local = richProgress(60);
+    requests.length = 0;
+    simulateRaceBeforePut = true;
+    await controller.sync();
+
+    expect(putCount).toBe(2);
+    expect(requests.map((request) => request.method)).toEqual([
+      "GET",
+      "PUT",
+      "GET",
+    ]);
+    expect(controller.getSnapshot().status).toBe("conflict");
+    expect(controller.getSnapshot().conflict?.remoteEtag).toBe(
+      "qbd-zzjLBH_88_BFoUU5WA"
+    );
+  });
+
   test("云端内容损坏 → 不应用不覆盖", async () => {
     const harness = createHarness({ local: richProgress(40) });
     await establishBaseline(harness);
