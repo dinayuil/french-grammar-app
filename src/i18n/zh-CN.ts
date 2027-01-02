@@ -2,6 +2,7 @@ import { readingZhCN } from "./reading.zh-CN";
 import { practiceZhCN } from "./practice.zh-CN";
 import { sharingZhCN } from "./sharing.zh-CN";
 import { conjugationZhCN } from "./conjugation.zh-CN";
+import { vocabularyZhCN } from "./vocabulary.zh-CN";
 
 /**
  * 中文界面文案。所有键必须先在此定义；法语目录必须逐键提供对应文案。
@@ -12,14 +13,21 @@ export const zhCN = {
   ...practiceZhCN,
   ...sharingZhCN,
   ...conjugationZhCN,
+  ...vocabularyZhCN,
   "app.title": "法语语法练习",
   "app.internalTitle": "法语语法练习·内部版",
 
   "nav.label": "主导航",
+  "nav.home": "首页",
+  "nav.grammar": "语法",
   "nav.practice": "练习",
   "nav.library": "讲解",
   "nav.stats": "统计",
   "nav.settings": "设置",
+
+  "grammar.mode.label": "语法学习模式",
+  "grammar.mode.practice": "语法练习",
+  "grammar.mode.library": "语法讲解",
 
   "language.label": "界面语言",
   "language.system": "跟随系统",

@@ -1,8 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Progress, ShareCardContent } from "../types";
 import type { ThemeChoice } from "../theme";
 import type { ClientSyncController } from "../sync/useClientSync";
 import type { ClientUpdates } from "../native/useClientUpdates";
+import {
+  MAX_DAILY_NEW_LIMIT,
+  MIN_DAILY_NEW_LIMIT,
+  normalizeDailyNewLimit,
+  type DailyNewLimit,
+} from "../vocabulary/storage";
 import {
   DAILY_ALL_VERBS,
   DAILY_CURATED_VERBS,
@@ -35,6 +41,10 @@ interface Props {
   onThemeChange?: (choice: ThemeChoice) => void;
   dailyVerbPool?: DailyVerbPool;
   onDailyVerbPoolChange?: (pool: DailyVerbPool) => void;
+  vocabDailyNewLimit?: DailyNewLimit;
+  onVocabDailyNewLimitChange?: (limit: DailyNewLimit) => void;
+  vocabAutoSpeak?: boolean;
+  onVocabAutoSpeakChange?: (enabled: boolean) => void;
   /** 只在原生容器传入;网页版保持 null,对应设置完全不渲染。 */
   syncController?: ClientSyncController | null;
   /** 只在原生容器传入;网页版为 null,不显示客户端更新入口。 */
@@ -110,14 +120,30 @@ export function SettingsView({
   onThemeChange,
   dailyVerbPool = "models",
   onDailyVerbPoolChange,
+  vocabDailyNewLimit = 15,
+  onVocabDailyNewLimitChange,
+  vocabAutoSpeak = true,
+  onVocabAutoSpeakChange,
   syncController = null,
   clientUpdates = null,
 }: Props) {
   const { choice, locale, supportedLocales, setLocale, t } = useLocale();
   const [confirming, setConfirming] = useState(false);
+  const [customLimitInput, setCustomLimitInput] = useState(() => String(vocabDailyNewLimit));
   const [openGroups, setOpenGroups] = useState<Set<SettingsGroupId>>(
     () => new Set()
   );
+
+  useEffect(() => {
+    setCustomLimitInput(String(vocabDailyNewLimit));
+  }, [vocabDailyNewLimit]);
+
+  const applyCustomLimit = () => {
+    const parsed = Number.parseInt(customLimitInput.trim(), 10);
+    const next = normalizeDailyNewLimit(parsed, vocabDailyNewLimit);
+    setCustomLimitInput(String(next));
+    onVocabDailyNewLimitChange?.(next);
+  };
 
   const shareContent = shareContentFor(progress);
   // 只列真正注册了界面文案的语言;重复值不生成选项,少于两种时整段隐藏。
@@ -360,6 +386,56 @@ export function SettingsView({
                 count: formatNumber(locale, activePoolMeta.count),
               })}
             </p>
+
+            <div className="settings-title">{t("settings.vocabDailyNewLimit")}</div>
+            <form
+              className="vocab-limit-custom-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                applyCustomLimit();
+              }}
+            >
+              <label className="vocab-limit-custom-label" htmlFor="vocab-daily-limit-input">
+                {t("settings.vocabDailyNewLimitCustom", {
+                  min: formatNumber(locale, MIN_DAILY_NEW_LIMIT),
+                  max: formatNumber(locale, MAX_DAILY_NEW_LIMIT),
+                })}
+              </label>
+              <div className="vocab-limit-custom-controls">
+                <input
+                  id="vocab-daily-limit-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_DAILY_NEW_LIMIT}
+                  max={MAX_DAILY_NEW_LIMIT}
+                  className="vocab-limit-input"
+                  value={customLimitInput}
+                  onChange={(e) => setCustomLimitInput(e.target.value)}
+                />
+                <button type="submit" className="btn btn-secondary btn-small">
+                  {t("settings.vocabDailyNewLimitApply")}
+                </button>
+              </div>
+            </form>
+
+            <div className="settings-title">{t("settings.vocabAutoSpeak")}</div>
+            <div className="goal-presets">
+              {[
+                { value: true, key: "settings.sound.on" as const },
+                { value: false, key: "settings.sound.off" as const },
+              ].map((o) => (
+                <button
+                  key={`vocab-autospeak-${String(o.value)}`}
+                  type="button"
+                  className={`option-btn ${
+                    vocabAutoSpeak === o.value ? "selected" : ""
+                  }`}
+                  onClick={() => onVocabAutoSpeakChange?.(o.value)}
+                >
+                  {t(o.key)}
+                </button>
+              ))}
+            </div>
 
             {locale !== "fr" && (
               <>

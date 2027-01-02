@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadProgress, saveProgress, today } from "./storage";
-import { addStudySeconds, applyConjugationXp, markSharePrompted, type StudyKind } from "./engine";
+import { addStudySeconds, applyConjugationXp, applyVocabXp, markSharePrompted, type StudyKind } from "./engine";
 import { CHAPTERS, SUPPORTED_LOCALES } from "./content";
 import { buildReviewLesson } from "./content/review";
 import { HomeView } from "./views/HomeView";
@@ -8,8 +8,20 @@ import { LessonView } from "./views/LessonView";
 import { ReaderView } from "./views/ReaderView";
 import { LibraryView } from "./views/LibraryView";
 import { ConjugationView } from "./views/ConjugationView";
+import { VocabView } from "./views/VocabView";
 import { StatsView } from "./views/StatsView";
 import { SettingsView } from "./views/SettingsView";
+import {
+  clearVocabMistakes,
+  loadVocabState,
+  recordSrsReview,
+  recordVocabQuizResult,
+  saveVocabState,
+  summarizeVocabProgress,
+  toggleVocabBookmark,
+  updateVocabPrefs,
+  type VocabState,
+} from "./vocabulary/storage";
 import {
   clearConjugationMistakes,
   loadConjugationState,
@@ -27,6 +39,7 @@ import {
 } from "./conjugation/storage";
 import type { TenseKey } from "./conjugation/types";
 import { GoalReachedDialog } from "./components/GoalReachedDialog";
+import { GrammarModeSwitch, type GrammarMode } from "./components/GrammarModeSwitch";
 import { NavIcon } from "./components/icons";
 import { LocaleProvider, useLocale } from "./i18n/LocaleProvider";
 import type { UiLocale } from "./i18n/types";
@@ -55,8 +68,9 @@ import {
 } from "./theme";
 
 type View =
+  | { name: "home" }
   | {
-      name: "home";
+      name: "grammar";
       openChapterId?: string;
       openSectionId?: string;
       openLessonId?: string;
@@ -67,9 +81,17 @@ type View =
       chapterId: string;
       sectionId?: string;
       cardId?: string;
-      from: "library" | "home";
+      from: "library" | "grammar";
     }
   | { name: "library" }
+  | {
+      name: "vocab";
+      subview?: "hub" | "detail" | "flashcards" | "quiz";
+      wordId?: string;
+      quizScope?: "filtered" | "due" | "bookmarks" | "mistakes";
+      autoStartQuiz?: boolean;
+      returnToHome?: boolean;
+    }
   | {
       name: "conjugation";
       subview?: "hub" | "detail" | "practice";
@@ -77,7 +99,11 @@ type View =
       pronominal?: boolean;
       highlightTense?: TenseKey;
       autoStartPractice?: boolean;
+      practiceTargetKind?: "verb" | "mistakes";
       practiceNonce?: number;
+      returnToVocab?: boolean;
+      returnWordId?: string;
+      returnToHome?: boolean;
     }
   | { name: "review" }
   | { name: "stats" }
@@ -128,8 +154,14 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
   const progressRef = useRef(progress);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [conjugationQuery, setConjugationQuery] = useState("");
+  const [vocabQuery, setVocabQuery] = useState("");
+  const [grammarMode, setGrammarMode] = useState<GrammarMode>("practice");
+  const [lexiconMode, setLexiconMode] = useState<"vocab" | "conjugation">("vocab");
   const [conjugationState, setConjugationState] = useState<ConjugationState>(() =>
     loadConjugationState()
+  );
+  const [vocabState, setVocabState] = useState<VocabState>(() =>
+    loadVocabState(today())
   );
   const [libraryExpanded, setLibraryExpanded] = useState<Set<string>>(
     () => new Set()
@@ -146,10 +178,19 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
     });
   };
 
+  const updateVocab = (updater: (prev: VocabState) => VocabState) => {
+    setVocabState((prev) => {
+      const next = updater(prev);
+      saveVocabState(next);
+      return next;
+    });
+  };
+
   const todayKey = today();
   const dailyResolved = resolveDailyVerb(conjugationState, todayKey);
   const dailyEntry = dailyResolved.entry;
   const dailyRecord = dailyResolved.record;
+  const vocabSummary = summarizeVocabProgress(vocabState, todayKey);
 
   useEffect(() => {
     if (!dailyResolved.changed) return;
@@ -164,6 +205,7 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
     previousLocaleRef.current = locale;
     setLibraryQuery("");
     setConjugationQuery("");
+    setVocabQuery("");
   }, [locale]);
   const [goalDialogProgress, setGoalDialogProgress] = useState<Progress | null>(null);
   /** 同步控制器就绪后,把本地学习变更登记为待同步;远端应用不经过这里。 */
@@ -216,7 +258,8 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
       view.name === "lesson" ||
       view.name === "review" ||
       view.name === "reader" ||
-      (view.name === "conjugation" && view.subview === "practice"),
+      (view.name === "conjugation" && view.subview === "practice") ||
+      (view.name === "vocab" && (view.subview === "flashcards" || view.subview === "quiz")),
   });
 
   // 原生容器启动时检查一次更新;网页版返回 null,首页和设置页都不显示入口。
@@ -271,19 +314,54 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
   if (view.name === "home") {
     body = (
       <HomeView
+        mode="dashboard"
         chapters={CHAPTERS}
         progress={progress}
-        openChapterId={view.openChapterId}
-        openSectionId={view.openSectionId}
-        openLessonId={view.openLessonId}
         sectionMap={sectionMap}
-        onOpenLesson={(chapterId, lessonId, sectionId) =>
-          setView({ name: "lesson", chapterId, lessonId, sectionId })
-        }
+        onOpenLesson={(chapterId, lessonId, sectionId) => {
+          setGrammarMode("practice");
+          setView({ name: "lesson", chapterId, lessonId, sectionId });
+        }}
         onOpenCards={(chapterId, sectionId) =>
-          setView({ name: "reader", chapterId, sectionId, from: "home" })
+          setView({ name: "reader", chapterId, sectionId, from: "grammar" })
         }
         onOpenReview={() => setView({ name: "review" })}
+        vocabMistakeCount={vocabSummary.mistakeCount}
+        conjMistakeCount={Object.keys(conjugationState.mistakes).length}
+        onOpenVocabMistakes={() => {
+          setLexiconMode("vocab");
+          setView({
+            name: "vocab",
+            subview: "quiz",
+            quizScope: "mistakes",
+            autoStartQuiz: true,
+            returnToHome: true,
+          });
+          window.scrollTo({ top: 0, left: 0 });
+        }}
+        onOpenConjMistakes={() => {
+          practiceNonceRef.current += 1;
+          setLexiconMode("conjugation");
+          setView({
+            name: "conjugation",
+            subview: "practice",
+            practiceTargetKind: "mistakes",
+            autoStartPractice: true,
+            practiceNonce: practiceNonceRef.current,
+            returnToHome: true,
+          });
+          window.scrollTo({ top: 0, left: 0 });
+        }}
+        dailyVocab={{
+          dueCount: vocabSummary.dueCount,
+          newDone: vocabSummary.todayNewCount,
+          newLimit: vocabState.prefs.dailyNewLimit,
+          onOpen: () => {
+            setLexiconMode("vocab");
+            setView({ name: "vocab", subview: "hub" });
+            window.scrollTo({ top: 0, left: 0 });
+          },
+        }}
         dailyVerb={{
           entry: dailyEntry,
           record: dailyRecord,
@@ -315,6 +393,26 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
           },
           onReroll: () => updateConjugation((prev) => rerollDailyVerb(prev, today())),
         }}
+      />
+    );
+  } else if (view.name === "grammar") {
+    body = (
+      <HomeView
+        mode="chapters"
+        chapters={CHAPTERS}
+        progress={progress}
+        openChapterId={view.openChapterId}
+        openSectionId={view.openSectionId}
+        openLessonId={view.openLessonId}
+        sectionMap={sectionMap}
+        onOpenLesson={(chapterId, lessonId, sectionId) => {
+          setGrammarMode("practice");
+          setView({ name: "lesson", chapterId, lessonId, sectionId });
+        }}
+        onOpenCards={(chapterId, sectionId) =>
+          setView({ name: "reader", chapterId, sectionId, from: "grammar" })
+        }
+        onOpenReview={() => setView({ name: "review" })}
       />
     );
   } else if (view.name === "library") {
@@ -367,15 +465,18 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         initialCardId={view.cardId}
         onBack={() => {
           if (view.from === "library") {
+            setGrammarMode("library");
             setView({ name: "library" });
           } else if (section) {
+            setGrammarMode("practice");
             setView({
-              name: "home",
+              name: "grammar",
               openChapterId: ch.id,
               openSectionId: section.id,
             });
           } else {
-            setView({ name: "home" });
+            setGrammarMode("practice");
+            setView({ name: "grammar" });
           }
         }}
         onOpenSection={(sectionId, cardId) =>
@@ -387,13 +488,14 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
             from: view.from,
           })
         }
-        onPracticeChapter={(sectionId) =>
+        onPracticeChapter={(sectionId) => {
+          setGrammarMode("practice");
           setView({
-            name: "home",
+            name: "grammar",
             openChapterId: ch.id,
             openSectionId: sectionId,
-          })
-        }
+          });
+        }}
         onStudyTick={handleStudyTick}
       />
     ) : null;
@@ -433,14 +535,15 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
           onProgress={updateProgress}
           onSettlement={handleSettlement}
           nextLessonId={next?.id ?? null}
-          onExit={() =>
+          onExit={() => {
+            setGrammarMode("practice");
             setView({
-              name: "home",
+              name: "grammar",
               openChapterId: ch.id,
               openSectionId: section?.id,
               openLessonId: lesson.id,
-            })
-          }
+            });
+          }}
           onNextLesson={() => {
             if (!next) return;
             setView({
@@ -463,6 +566,58 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         </div>
       );
     }
+  } else if (view.name === "vocab") {
+    body = (
+      <VocabView
+        state={vocabState}
+        today={todayKey}
+        soundEnabled={progress.sound}
+        query={vocabQuery}
+        onQueryChange={setVocabQuery}
+        subview={view.subview ?? "hub"}
+        activeWordId={view.wordId}
+        quizScope={view.quizScope}
+        autoStartQuiz={view.autoStartQuiz}
+        onBackToHome={view.returnToHome ? () => setView({ name: "home" }) : undefined}
+        onNavigate={(next) => {
+          setLexiconMode("vocab");
+          setView({ name: "vocab", ...next });
+        }}
+        onSwitchToConjugation={() => {
+          setLexiconMode("conjugation");
+          setView({ name: "conjugation", subview: "hub" });
+          window.scrollTo({ top: 0, left: 0 });
+        }}
+        onOpenConjugationVerb={(infinitive) => {
+          updateConjugation((prev) => recordRecentVerb(prev, infinitive));
+          setView({
+            name: "conjugation",
+            subview: "detail",
+            verb: infinitive,
+            returnToVocab: true,
+            returnWordId: view.wordId,
+          });
+          window.scrollTo({ top: 0, left: 0 });
+        }}
+        onUpdatePrefs={(patch) => updateVocab((prev) => updateVocabPrefs(prev, patch))}
+        onRateSrs={(wordId, rating, tier) =>
+          updateVocab((prev) => recordSrsReview(prev, wordId, rating, today(), tier))
+        }
+        onToggleBookmark={(wordId) =>
+          updateVocab((prev) => toggleVocabBookmark(prev, wordId))
+        }
+        onRecordQuizResult={(wordId, correct) =>
+          updateVocab((prev) => recordVocabQuizResult(prev, wordId, correct, today()))
+        }
+        onClearMistakes={() => updateVocab((prev) => clearVocabMistakes(prev))}
+        onAwardXp={(itemKey) => {
+          const np = applyVocabXp(progressRef.current, today(), itemKey);
+          updateProgress(np);
+        }}
+        onSessionComplete={() => handleSettlement(progressRef.current)}
+        onStudyTick={handleStudyTick}
+      />
+    );
   } else if (view.name === "conjugation") {
     body = (
       <ConjugationView
@@ -475,9 +630,26 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         activePronominal={view.pronominal}
         highlightTense={view.highlightTense}
         autoStartPractice={view.autoStartPractice}
+        practiceTargetKind={view.practiceTargetKind}
         practiceNonce={view.practiceNonce}
         dailyEntry={dailyEntry}
         dailyRecord={dailyRecord}
+        returnToVocab={view.returnToVocab}
+        onBackToHome={view.returnToHome ? () => setView({ name: "home" }) : undefined}
+        onSwitchToVocab={() => {
+          setLexiconMode("vocab");
+          setView({ name: "vocab", subview: "hub" });
+          window.scrollTo({ top: 0, left: 0 });
+        }}
+        onReturnToVocab={() => {
+          setLexiconMode("vocab");
+          setView({
+            name: "vocab",
+            subview: view.returnWordId ? "detail" : "hub",
+            wordId: view.returnWordId,
+          });
+          window.scrollTo({ top: 0, left: 0 });
+        }}
         onRerollDaily={() => updateConjugation((prev) => rerollDailyVerb(prev, today()))}
         onChangeDailyPool={(pool) => updateConjugation((prev) => setDailyPool(prev, today(), pool))}
         onMarkDailyStudied={(infinitive) =>
@@ -530,53 +702,76 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
         onDailyVerbPoolChange={(pool) =>
           updateConjugation((prev) => setDailyPool(prev, today(), pool))
         }
+        vocabDailyNewLimit={vocabState.prefs.dailyNewLimit}
+        onVocabDailyNewLimitChange={(limit) =>
+          updateVocab((prev) => updateVocabPrefs(prev, { dailyNewLimit: limit }))
+        }
+        vocabAutoSpeak={vocabState.prefs.autoSpeak}
+        onVocabAutoSpeakChange={(enabled) =>
+          updateVocab((prev) => updateVocabPrefs(prev, { autoSpeak: enabled }))
+        }
         syncController={syncController}
         clientUpdates={clientUpdates}
       />
     );
   }
 
-  const isPractice = view.name === "home" || view.name === "lesson" || view.name === "review";
-  const isLibrary = view.name === "library" || view.name === "reader";
-  const isConjugation = view.name === "conjugation";
+  const isHome = view.name === "home" || view.name === "review";
+  const isGrammar =
+    view.name === "grammar" ||
+    view.name === "lesson" ||
+    view.name === "library" ||
+    view.name === "reader";
+  const isLexicon = view.name === "vocab" || view.name === "conjugation";
 
   return (
     <div className="app">
       <nav className="bottom-nav" aria-label={t("nav.label")}>
         <button
-          className={`nav-item ${isPractice ? "active" : ""}`}
+          className={`nav-item ${isHome ? "active" : ""}`}
           type="button"
-          aria-current={isPractice ? "page" : undefined}
+          aria-current={isHome ? "page" : undefined}
           onClick={() => {
-            // 首页仍然挂载时点击「练习」会折叠章节,这里同时把窗口拉回顶部,
-            // 避免列表深处的滚动位置留在原地。
             setView({ name: "home" });
             window.scrollTo({ top: 0, left: 0 });
           }}
         >
-          <NavIcon name="practice" />
-          <span>{t("nav.practice")}</span>
+          <NavIcon name="home" />
+          <span>{t("nav.home")}</span>
         </button>
         <button
-          className={`nav-item ${isLibrary ? "active" : ""}`}
+          className={`nav-item ${isGrammar ? "active" : ""}`}
           type="button"
-          aria-current={isLibrary ? "page" : undefined}
-          onClick={() => setView({ name: "library" })}
-        >
-          <NavIcon name="library" />
-          <span>{t("nav.library")}</span>
-        </button>
-        <button
-          className={`nav-item ${isConjugation ? "active" : ""}`}
-          type="button"
-          aria-current={isConjugation ? "page" : undefined}
+          aria-current={isGrammar ? "page" : undefined}
           onClick={() => {
-            setView({ name: "conjugation", subview: "hub" });
+            if (isGrammar) {
+              // 已在语法分区内再点「语法」时回到练习列表并收起展开章节、滚回顶部。
+              setGrammarMode("practice");
+              setView({ name: "grammar" });
+            } else {
+              setView(grammarMode === "library" ? { name: "library" } : { name: "grammar" });
+            }
             window.scrollTo({ top: 0, left: 0 });
           }}
         >
-          <NavIcon name="conjugation" />
-          <span>{t("nav.conjugation")}</span>
+          <NavIcon name="grammar" />
+          <span>{t("nav.grammar")}</span>
+        </button>
+        <button
+          className={`nav-item ${isLexicon ? "active" : ""}`}
+          type="button"
+          aria-current={isLexicon ? "page" : undefined}
+          onClick={() => {
+            setView(
+              lexiconMode === "conjugation"
+                ? { name: "conjugation", subview: "hub" }
+                : { name: "vocab", subview: "hub" }
+            );
+            window.scrollTo({ top: 0, left: 0 });
+          }}
+        >
+          <NavIcon name="lexicon" />
+          <span>{t("nav.lexicon")}</span>
         </button>
         <button
           className={`nav-item ${view.name === "stats" ? "active" : ""}`}
@@ -620,6 +815,16 @@ function AppContent({ sectionMap }: { sectionMap: SectionMap }) {
               </span>
             </button>
           )}
+        {(view.name === "grammar" || view.name === "library") && (
+          <GrammarModeSwitch
+            mode={view.name === "library" ? "library" : "practice"}
+            onChange={(next) => {
+              setGrammarMode(next);
+              setView(next === "library" ? { name: "library" } : { name: "grammar" });
+              if (next === "practice") window.scrollTo({ top: 0, left: 0 });
+            }}
+          />
+        )}
         {body}
       </div>
       {goalDialogProgress && (

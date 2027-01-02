@@ -73,6 +73,7 @@ function answerCorrectly(q: Question) {
 
 function openFirstLesson() {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".chapter-toggle")[0]!);
   click($$(".lesson-item")[0]!);
 }
@@ -80,6 +81,7 @@ function openFirstLesson() {
 /** 按关卡标题进入,不依赖列表顺序。 */
 function openLessonByTitle(title: string) {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".chapter-toggle")[0]!);
   const item = $$(".lesson-item").find((b) => b.textContent?.includes(title));
   expect(item).toBeDefined();
@@ -113,6 +115,7 @@ function savedProgress() {
 
 test("主页:全部章节、关卡全部直接可玩(无锁定)", () => {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   expect($$(".chapter-card").length).toBe(CHAPTERS.length);
   click($$(".chapter-toggle")[0]!);
   const items = $$(".lesson-item");
@@ -123,6 +126,7 @@ test("主页:全部章节、关卡全部直接可玩(无锁定)", () => {
 
 test("讲解独立入口:章节卡上的「讲解」按钮打开阅读器", () => {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".btn-cards")[0]!);
   expect($$(".reader").length).toBe(1);
   expect(container.textContent).toContain(chapter.cards[0].title);
@@ -234,7 +238,7 @@ test("全对路径:结算 3 星 + 过关奖 + 全对奖,关卡列表显示星级
   expect(saved.xp).toBe(expectedXp);
   expect(saved.lessons[firstLesson.id]).toEqual({ completed: true, stars: 3 });
 
-  click($$(".bottom-nav button").filter((b) => b.textContent === "练习")[0]!);
+  click($$(".bottom-nav button").filter((b) => b.textContent === "语法")[0]!);
   click($$(".chapter-toggle")[0]!);
   expect($$(".lesson-item")[0]!.textContent).toContain("★★★");
 });
@@ -361,6 +365,7 @@ test("设置页:翻译开关与显示时机持久化", () => {
 test("挑战关可玩:普通关 + 挑战关全部列出,首题判分正确", () => {
   const challenge = chapter.challenges[0];
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".chapter-toggle")[0]!);
   const items = $$(".lesson-item");
   expect(items.length).toBe(allLessons.length);

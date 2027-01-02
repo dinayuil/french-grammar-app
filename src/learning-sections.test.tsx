@@ -58,6 +58,7 @@ function seed(partial: Record<string, unknown>) {
 
 function renderApp() {
   act(() => root.render(<App sectionMap={sectionedMap} />));
+  click($$(".nav-item").find((el) => el.textContent === "语法")!);
 }
 
 const sectionCards = () =>
@@ -266,7 +267,7 @@ describe("小章阅读范围与练习入口", () => {
 describe("讲解库按小章选择与搜索归属", () => {
   test("讲解库展开专题后按小章分组，开始阅读进入该小章范围", () => {
     renderApp();
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    click($$('.grammar-mode-switch [role="tab"]').find((el) => el.textContent === "语法讲解")!);
     click($$(".library-chapter-toggle")[0]!);
 
     expect($$(".library-section").length).toBe(2);
@@ -293,7 +294,7 @@ describe("讲解库按小章选择与搜索归属", () => {
 
   test("搜索命中后部卡片直接进入所属小章并定位该卡", () => {
     renderApp();
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    click($$('.grammar-mode-switch [role="tab"]').find((el) => el.textContent === "语法讲解")!);
     typeQuery("主题二讲解三");
 
     expect(container.textContent).toContain("找到 1 条结果");
@@ -387,7 +388,7 @@ describe("小章进度汇总", () => {
 
 describe("法国主题折叠与真实进度", () => {
   test("首页问候固定为 Bonjour，今天练一点 français，不带 le", () => {
-    renderApp();
+    act(() => root.render(<App sectionMap={sectionedMap} />));
     const greeting = container.querySelector(".home-greeting");
     expect(greeting).not.toBeNull();
     expect(greeting!.textContent).toContain("Bonjour，今天练一点 français");

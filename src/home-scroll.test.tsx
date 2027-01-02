@@ -76,6 +76,7 @@ afterEach(() => {
 describe("阅读器「练习本章」滚动定位", () => {
   test("从第二章阅读器返回:展开第二章、滚动卡片并聚焦切换按钮", () => {
     act(() => root.render(<App />));
+    click($$(".nav-item").find((b) => b.textContent === "语法")!);
 
     const cardsButtons = $$(".btn-cards");
     expect(cardsButtons.length).toBe(2);
@@ -178,6 +179,7 @@ describe("练习结算返回首页定位", () => {
 
   test("App:完成练习点「返回」后展开章节并定位到该关卡", () => {
     act(() => root.render(<App />));
+    click($$(".nav-item").find((b) => b.textContent === "语法")!);
 
     click($$(".chapter-toggle")[0]!);
     click($(".lesson-item"));
@@ -243,6 +245,7 @@ describe("练习结算返回首页定位", () => {
 
   test("底部「练习」从已展开的首页返回:收起章节并滚动到顶部", () => {
     act(() => root.render(<App />));
+    click($$(".nav-item").find((b) => b.textContent === "语法")!);
 
     // 先从讲解页「练习本章」回到已展开章节的首页。
     click($$(".btn-cards")[0]!);
@@ -250,7 +253,7 @@ describe("练习结算返回首页定位", () => {
     expect($$(".lesson-list").length).toBe(1);
     scrollIntoView.mockClear();
 
-    const practiceNav = $$(".bottom-nav button").find((b) => b.textContent === "练习");
+    const practiceNav = $$(".bottom-nav button").find((b) => b.textContent === "语法");
     click(practiceNav!);
 
     // 章节收起(原有语义),同时窗口回到顶部,且不会再次滚动章节。

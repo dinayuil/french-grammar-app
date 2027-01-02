@@ -18,6 +18,7 @@ import type { TenseKey, VerbEntry, VerbGroup } from "../conjugation/types";
 import { useLocale } from "../i18n/LocaleProvider";
 import { formatDate, formatNumber } from "../i18n/format";
 import { SearchIcon, StarIcon } from "../components/icons";
+import { LexiconModeSwitch } from "../components/LexiconModeSwitch";
 import { ConjugationTableView } from "./ConjugationTableView";
 import { ConjugationPracticeView } from "./ConjugationPracticeView";
 import type { ConjugationQuestion } from "../conjugation/practice";
@@ -36,9 +37,14 @@ interface Props {
   activePronominal?: boolean;
   highlightTense?: TenseKey;
   autoStartPractice?: boolean;
+  practiceTargetKind?: "verb" | "mistakes";
   practiceNonce?: number;
   dailyEntry?: VerbEntry;
   dailyRecord?: DailyVerbRecord;
+  returnToVocab?: boolean;
+  onSwitchToVocab?: () => void;
+  onReturnToVocab?: () => void;
+  onBackToHome?: () => void;
   onRerollDaily?: () => void;
   onChangeDailyPool?: (pool: DailyVerbPool) => void;
   onMarkDailyStudied?: (infinitive: string) => void;
@@ -72,9 +78,14 @@ export function ConjugationView({
   activePronominal,
   highlightTense,
   autoStartPractice,
+  practiceTargetKind,
   practiceNonce,
   dailyEntry,
   dailyRecord,
+  returnToVocab,
+  onSwitchToVocab,
+  onReturnToVocab,
+  onBackToHome,
   onRerollDaily,
   onChangeDailyPool,
   onMarkDailyStudied,
@@ -200,7 +211,12 @@ export function ConjugationView({
           prefs={state.prefs}
           onUpdatePrefs={onUpdatePrefs}
           onToggleBookmark={onToggleBookmark}
-          onBack={() => onNavigate({ subview: "hub" })}
+          onBack={() =>
+            returnToVocab && onReturnToVocab
+              ? onReturnToVocab()
+              : onNavigate({ subview: "hub" })
+          }
+          backLabel={returnToVocab ? t("vocab.action.backToHub") : undefined}
           onOpenVerb={(inf, pron) => openVerbTable(inf, pron)}
           onPracticeVerb={(inf, pron, aux) => openVerbPractice(inf, pron, aux)}
           onStudyTick={onStudyTick}
@@ -213,15 +229,18 @@ export function ConjugationView({
   if (subview === "practice") {
     const effectivePracticeLaunch =
       practiceNonce !== undefined &&
-      activeVerb &&
-      practiceLaunch?.fromExternalNonce !== practiceNonce
+      practiceLaunch?.fromExternalNonce !== practiceNonce &&
+      (practiceTargetKind === "mistakes" || activeVerb)
         ? {
             config: {
-              target: {
-                kind: "verb" as const,
-                infinitive: activeVerb,
-                pronominal: Boolean(activePronominal),
-              },
+              target:
+                practiceTargetKind === "mistakes"
+                  ? ({ kind: "mistakes" } as const)
+                  : {
+                      kind: "verb" as const,
+                      infinitive: activeVerb!,
+                      pronominal: Boolean(activePronominal),
+                    },
               tenseScope: state.prefs.practiceScope,
               customTenses: state.prefs.practiceCustomTenses,
               format: state.prefs.practiceFormat,
@@ -243,7 +262,7 @@ export function ConjugationView({
         onAwardXp={onAwardXp}
         onSessionComplete={onSessionComplete}
         onOpenTable={(inf, pron, tk) => openVerbTable(inf, pron, tk)}
-        onBack={() => onNavigate({ subview: "hub" })}
+        onBack={() => (onBackToHome ? onBackToHome() : onNavigate({ subview: "hub" }))}
         onStudyTick={onStudyTick}
       />
     );
@@ -317,6 +336,12 @@ export function ConjugationView({
 
   return (
     <div className="conj-hub">
+      {onSwitchToVocab && (
+        <LexiconModeSwitch
+          mode="conjugation"
+          onChange={(m) => m === "vocab" && onSwitchToVocab()}
+        />
+      )}
       <header className="conj-hub-header">
         <div>
           <h1 className="conj-title">{t("conj.title")}</h1>

@@ -41,6 +41,7 @@ function click(el: Element | null) {
 describe("学习时长自动写入失败", () => {
   test("存储抛错不冒泡，恢复后下一轮不重复累计", () => {
     act(() => root.render(<App />));
+    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "语法")!);
     click(container.querySelector(".btn-cards"));
     expect(container.querySelector(".reader")).not.toBeNull();
 

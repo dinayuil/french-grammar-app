@@ -282,6 +282,7 @@ describe("App 同步生命周期", () => {
     await mount();
     const controller = lastController();
 
+    navByText("语法");
     click(container.querySelector(".chapter-toggle"));
     click(container.querySelector(".lesson-item"));
     await flush();

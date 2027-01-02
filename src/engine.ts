@@ -314,3 +314,29 @@ export function applyConjugationXp(
     days: { ...progress.days, [date]: day },
   };
 }
+
+/**
+ * 词汇学习/测验计分:写入当日 `earnedQids`（命名空间 `vocab:`），同一天同一词项只计一次 XP。
+ * 不改动 `progress.mistakes` 或 `progress.lessons`，保持 v1 备份与 WebDAV 同步完全兼容。
+ */
+export function applyVocabXp(
+  progress: Progress,
+  date: string,
+  itemKey: string,
+  amount = XP_PER_CORRECT
+): Progress {
+  if (amount <= 0) return progress;
+  const qid = `vocab:${itemKey}`;
+  const prev = progress.days[date] ?? emptyDay();
+  if (prev.earnedQids.includes(qid)) return progress;
+  const day: DayRecord = {
+    ...prev,
+    xp: prev.xp + amount,
+    earnedQids: [...prev.earnedQids, qid],
+  };
+  return {
+    ...progress,
+    xp: progress.xp + amount,
+    days: { ...progress.days, [date]: day },
+  };
+}

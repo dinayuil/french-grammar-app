@@ -67,26 +67,35 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function openLibrary() {
+  click($$(".nav-item").find((el) => el.textContent === "语法")!);
+  click($$('.grammar-mode-switch [role="tab"]').find((el) => el.textContent === "语法讲解")!);
+}
+
 describe("App 底部导航与讲解库目录", () => {
-  test("底部导航五项，讲解打开 library 并高亮", () => {
+  test("底部导航五项，语法内切到语法讲解打开 library 并保持高亮", () => {
     act(() => root.render(<App />));
     expect($$(".nav-item").map((el) => el.textContent)).toEqual([
-      "练习",
-      "讲解",
-      "变位",
+      "首页",
+      "语法",
+      "词汇",
       "统计",
       "设置",
     ]);
 
-    const libraryNav = $$(".nav-item").find((el) => el.textContent === "讲解")!;
-    click(libraryNav);
+    click($$(".nav-item").find((el) => el.textContent === "语法")!);
+    const libraryTab = $$('.grammar-mode-switch [role="tab"]').find(
+      (el) => el.textContent === "语法讲解"
+    )!;
+    click(libraryTab);
     expect($$(".library").length).toBe(1);
-    expect($$(".nav-item.active")[0]!.textContent).toBe("讲解");
+    expect(libraryTab.getAttribute("aria-selected")).toBe("true");
+    expect($$(".nav-item.active")[0]!.textContent).toBe("语法");
   });
 
   test("默认目录折叠，展开后按单元分组，点击卡片进入阅读器", () => {
     act(() => root.render(<App />));
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    openLibrary();
 
     expect($$(".library-chapter").length).toBe(2);
     expect(container.textContent).toContain("3 张讲解");
@@ -107,7 +116,7 @@ describe("App 底部导航与讲解库目录", () => {
 
   test("展开第二章后仍为扁平列表，总卡片数正确", () => {
     act(() => root.render(<App />));
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    openLibrary();
 
     click($$(".library-chapter-toggle")[0]!);
     click($$(".library-chapter-toggle")[1]!);
@@ -117,7 +126,7 @@ describe("App 底部导航与讲解库目录", () => {
 
   test("开始阅读打开该章第一张卡", () => {
     act(() => root.render(<App />));
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    openLibrary();
     click($$(".library-start")[0]!);
     expect($$(".reader").length).toBe(1);
     expect($$(".reader-counter")[0]!.textContent).toBe("1/3");
@@ -154,7 +163,7 @@ describe("LibraryView 搜索", () => {
 describe("App 搜索词保留", () => {
   test("从阅读器返回讲解库后保留搜索词与结果", () => {
     act(() => root.render(<App />));
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    openLibrary();
     typeQuery("ete");
     click($$(".library-result-item")[0]!);
     expect($$(".reader").length).toBe(1);
@@ -168,7 +177,7 @@ describe("App 搜索词保留", () => {
 describe("App 搜索结果返回讲解库目录", () => {
   test("搜索结果页有「返回讲解库」，点击一次清空搜索并恢复已展开的章节", () => {
     act(() => root.render(<App />));
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    openLibrary();
     click($$(".library-chapter-toggle")[0]!);
     expect($$(".library-card-item").length).toBe(3);
     expect($$(".library-results-back").length).toBe(0);
@@ -190,7 +199,7 @@ describe("App 搜索结果返回讲解库目录", () => {
 
   test("搜索无结果时同样可以返回目录", () => {
     act(() => root.render(<App />));
-    click($$(".nav-item").find((el) => el.textContent === "讲解")!);
+    openLibrary();
     typeQuery("zzz");
     expect(container.textContent).toContain("未找到「zzz」相关讲解");
 

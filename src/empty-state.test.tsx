@@ -145,7 +145,7 @@ describe("App 导航与设置(不依赖题库是否为空)", () => {
     click(statsNav ?? null);
     expect($$(".stats").length).toBe(1);
 
-    const homeNav = [...$$(".nav-item")].find((el) => el.textContent?.includes("练习"));
+    const homeNav = [...$$(".nav-item")].find((el) => el.textContent?.includes("首页"));
     click(homeNav ?? null);
     expect($$(".home").length).toBe(1);
 
@@ -167,6 +167,7 @@ describe("App 导航与设置(不依赖题库是否为空)", () => {
 describe.skipIf(__FGE_EDITION__ !== "public")("真实公开 App:非空题库", () => {
   test("真实章节进入第一关练习", () => {
     renderApp();
+    click([...$$(".nav-item")].find((el) => el.textContent?.includes("语法")) ?? null);
     expect(container.querySelector(".empty-state")).toBeNull();
     const chapterCards = $$(".chapter-card");
     expect(chapterCards.length).toBeGreaterThan(0);

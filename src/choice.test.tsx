@@ -67,6 +67,7 @@ function clickContinue() {
 
 function openLesson(title: string) {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".chapter-toggle")[0]!);
   const item = $$(".lesson-item").find((b) => b.textContent?.includes(title));
   expect(item).toBeDefined();

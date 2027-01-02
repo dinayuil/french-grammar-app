@@ -123,6 +123,7 @@ function renderApp() {
 }
 
 function openFirstLesson() {
+  if (!$$(".chapter-card")[0]) navTo("语法");
   const card = $$(".chapter-card")[0];
   if (!card) throw new Error("element not found");
   // 从练习返回主页时该章已自动展开,此时再点切换按钮会把它折叠起来。
@@ -348,7 +349,7 @@ test("统计页手动分享成功后写入当天标记,之后结算不再弹提�
   expect(day.sharePrompted).toBe(true);
   expect(day.xp).toBe(0);
 
-  navTo("练习");
+  navTo("语法");
   openFirstLesson();
   playLesson(firstLesson);
   expect($$(".goal-dialog").length).toBe(0);
