@@ -54,13 +54,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function openConjugationTab() {
+  const lexNav = [...container.querySelectorAll(".nav-item")].find(
+    (b) => b.textContent?.includes("词汇") || b.textContent?.includes("Lexique")
+  );
+  click(lexNav);
+  const conjSwitch = [...container.querySelectorAll(".vocab-mode-btn")].find(
+    (b) => b.textContent === "动词变位" || b.textContent === "Conjugaison"
+  );
+  if (conjSwitch) click(conjSwitch);
+}
+
 describe("conjugation app integration", () => {
   it("opens 变位 tab, searches & reverse-looks up voulut, expands literary tense", () => {
     mount();
-    const conjNav = [...container.querySelectorAll(".nav-item")].find((b) =>
-      b.textContent?.includes("变位")
-    );
-    click(conjNav);
+    openConjugationTab();
     expect(container.querySelector(".conj-hub")).not.toBeNull();
     expect(container.querySelectorAll(".conj-model-card").length).toBeGreaterThanOrEqual(90);
 
@@ -83,7 +91,7 @@ describe("conjugation app integration", () => {
   it("toggles common 5 tenses vs full moods, pronominal form, and blindfold self-test", () => {
     localStorage.setItem(CONJUGATION_STORAGE_KEY, "");
     mount();
-    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "变位"));
+    openConjugationTab();
 
     const search = container.querySelector<HTMLInputElement>(".conj-search-input")!;
     typeInto(search, "lever");
@@ -125,7 +133,7 @@ describe("conjugation app integration", () => {
 
   it("launches single-verb practice from detail view and updates XP and storage", () => {
     mount();
-    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "变位"));
+    openConjugationTab();
     const firstPracticeBtn = container.querySelector(".conj-model-card .btn-primary");
     click(firstPracticeBtn);
 
@@ -150,11 +158,7 @@ describe("conjugation app integration", () => {
   it("hides Chinese glosses and example translations in French locale", () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, "fr");
     mount();
-    const conjNav = [...container.querySelectorAll(".nav-item")].find(
-      (b) => b.textContent === "Conjugaison"
-    );
-    expect(conjNav).toBeDefined();
-    click(conjNav);
+    openConjugationTab();
 
     expect(container.querySelector(".conj-hub")?.textContent).not.toMatch(/[\u4e00-\u9fff]/);
     click(container.querySelector(".conj-model-card .conj-model-name"));
@@ -189,7 +193,7 @@ describe("conjugation app integration", () => {
     expect(container.querySelector(".conj-daily-verb")?.textContent).toBe(rerolledVerb);
 
     // Launch daily practice directly from HomeView.
-    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "练习"));
+    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "首页"));
     click(container.querySelector(".home-daily-actions .btn-primary"));
     expect(container.querySelector(".conj-quiz")).not.toBeNull();
     expect(container.querySelector(".conj-quiz-verb")?.textContent).toBe(rerolledVerb);
@@ -199,7 +203,7 @@ describe("conjugation app integration", () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, "fr");
     mount();
     expect(container.querySelector(".home-daily-verb")?.textContent).not.toMatch(/[\u4e00-\u9fff]/);
-    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "Conjugaison"));
+    openConjugationTab();
     expect(container.querySelector(".conj-daily-card")?.textContent).not.toMatch(/[\u4e00-\u9fff]/);
   });
 
@@ -217,7 +221,7 @@ describe("conjugation app integration", () => {
     const saved = JSON.parse(localStorage.getItem(CONJUGATION_STORAGE_KEY) ?? "{}");
     expect(saved.prefs?.dailyPool).toBe("all");
 
-    click([...container.querySelectorAll(".nav-item")].find((b) => b.textContent === "变位"));
+    openConjugationTab();
     const hubAllBtn = [...container.querySelectorAll(".conj-daily-pool-btn")].find(
       (b) => b.textContent === "全词库"
     );

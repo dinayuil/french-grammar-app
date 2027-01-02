@@ -127,7 +127,27 @@ export function StarIcon({
   );
 }
 
-export type NavIconName = "practice" | "library" | "conjugation" | "stats" | "settings";
+export function SpeakerIcon({ className = "icon" }: IconProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M11 5L6 9H2v6h4l5 4V5z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.8 5.2a9 9 0 0 1 0 13.6" />
+    </svg>
+  );
+}
+
+export type NavIconName = "home" | "grammar" | "practice" | "library" | "lexicon" | "conjugation" | "stats" | "settings";
 
 export function NavIcon({
   name,
@@ -144,7 +164,16 @@ export function NavIcon({
     "aria-hidden": true,
     focusable: false,
   };
-  if (name === "practice") {
+  if (name === "home") {
+    return (
+      <svg {...common}>
+        <path d="M3 10.5L12 3l9 7.5" />
+        <path d="M5 9.5V20h14V9.5" />
+        <path d="M9.5 20v-6h5v6" />
+      </svg>
+    );
+  }
+  if (name === "grammar" || name === "practice") {
     return (
       <svg {...common}>
         <path d="M12 20h9" />
@@ -157,6 +186,15 @@ export function NavIcon({
       <svg {...common}>
         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
         <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    );
+  }
+  if (name === "lexicon") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="14" height="16" rx="2" />
+        <path d="M7 9h6M7 13h4" />
+        <path d="M17 7h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8" />
       </svg>
     );
   }

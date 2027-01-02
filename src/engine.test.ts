@@ -4,6 +4,7 @@ import {
   normalizeText,
   applyAnswer,
   applyLessonComplete,
+  applyVocabXp,
   markSharePrompted,
   starsFor,
   reviewQueue,
@@ -506,5 +507,30 @@ describe("studyTotals", () => {
     } as unknown as Record<string, DayRecord>;
     expect(() => studyTotals(days)).not.toThrow();
     expect(studyTotals(days)).toEqual({ read: 30, practice: 10, total: 40 });
+  });
+});
+
+describe("applyVocabXp", () => {
+  test("按 vocab: 命名空间去重计分且不动 mistakes/lessons", () => {
+    const base: Progress = {
+      xp: 0,
+      dailyGoal: 30,
+      sound: true,
+      translationEnabled: true,
+      translationTiming: "after",
+      shareCardContent: "both",
+      days: {},
+      lessons: {},
+      mistakes: { "q-1": { lastWrong: "2027-01-01", count: 1 } },
+    };
+    const once = applyVocabXp(base, "2027-01-02", "n:maison:meaning", 2);
+    expect(once.xp).toBe(2);
+    expect(once.days["2027-01-02"]?.earnedQids).toEqual(["vocab:n:maison:meaning"]);
+    expect(once.mistakes).toEqual(base.mistakes);
+    expect(once.lessons).toEqual({});
+
+    const dup = applyVocabXp(once, "2027-01-02", "n:maison:meaning", 2);
+    expect(dup.xp).toBe(2);
+    expect(dup).toBe(once);
   });
 });

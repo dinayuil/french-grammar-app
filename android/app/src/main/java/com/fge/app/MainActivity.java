@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppThemePlugin.class);
         registerPlugin(FgeSyncPlugin.class);
         registerPlugin(FgeReleasePlugin.class);
+        registerPlugin(FgeTtsPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

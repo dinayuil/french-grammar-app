@@ -3,6 +3,7 @@ import { readingFr } from "./reading.fr";
 import { practiceFr } from "./practice.fr";
 import { sharingFr } from "./sharing.fr";
 import { conjugationFr } from "./conjugation.fr";
+import { vocabularyFr } from "./vocabulary.fr";
 
 /** 法语界面文案；键集合、非空与占位符一致性由 messages.ts 校验。 */
 export const fr = {
@@ -10,14 +11,21 @@ export const fr = {
   ...practiceFr,
   ...sharingFr,
   ...conjugationFr,
+  ...vocabularyFr,
   "app.title": "Exercices de grammaire française",
   "app.internalTitle": "Exercices de grammaire française · version interne",
 
   "nav.label": "Navigation principale",
+  "nav.home": "Accueil",
+  "nav.grammar": "Grammaire",
   "nav.practice": "Exercices",
   "nav.library": "Cours",
   "nav.stats": "Statistiques",
   "nav.settings": "Réglages",
+
+  "grammar.mode.label": "Mode de grammaire",
+  "grammar.mode.practice": "Exercices",
+  "grammar.mode.library": "Cours",
 
   "language.label": "Langue de l'interface",
   "language.system": "Langue du système",

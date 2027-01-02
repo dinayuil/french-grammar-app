@@ -86,6 +86,7 @@ function openReview() {
 
 test("答对触发 correct", () => {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".chapter-toggle")[0]!);
   click($$(".lesson-item")[0]!);
   answerCorrectly(firstQuestion);
@@ -95,6 +96,7 @@ test("答对触发 correct", () => {
 
 test("答错触发 wrong", () => {
   act(() => root.render(<App />));
+  click($$(".nav-item").find((b) => b.textContent === "语法")!);
   click($$(".chapter-toggle")[0]!);
   click($$(".lesson-item")[0]!);
   // 只点一个字母就提交,必然答错

@@ -45,6 +45,7 @@ const chapter = CHAPTERS[0];
 describe("ReaderView via App", () => {
   test("章节卡上的「讲解」按钮打开阅读器，可翻页、打开目录并返回", () => {
     act(() => root.render(<App />));
+    click($$(".nav-item").find((b) => b.textContent === "语法")!);
     click($$(".btn-cards")[0]!);
     expect($$(".reader").length).toBe(1);
     expect(container.textContent).toContain("第1章 · 合成测试章");
@@ -79,6 +80,7 @@ describe("ReaderView via App", () => {
 
   test("点击「练习本章」回到首页并自动展开该章节", () => {
     act(() => root.render(<App />));
+    click($$(".nav-item").find((b) => b.textContent === "语法")!);
     click($$(".btn-cards")[0]!);
     click($$(".reader-practice")[0]!);
     expect($$(".reader").length).toBe(0);

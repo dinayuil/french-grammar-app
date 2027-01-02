@@ -43,8 +43,9 @@ function renderApp() {
 }
 
 function openLibrary() {
-  const nav = $$(".nav-item").find((el) => el.textContent === "讲解");
-  click(nav);
+  click($$(".nav-item").find((el) => el.textContent === "语法"));
+  const tab = $$('.grammar-mode-switch [role="tab"]').find((el) => el.textContent === "语法讲解");
+  click(tab);
 }
 
 function expandFirstChapter() {

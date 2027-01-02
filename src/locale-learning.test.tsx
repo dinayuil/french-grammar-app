@@ -591,10 +591,11 @@ describe("复习与 App 中央接线", () => {
 
   test("语言切换清空讲解查询并停留在讲解页", () => {
     act(() => root.render(<App />));
-    const libraryNav = $$(".bottom-nav .nav-item").find(
-      (button) => button.textContent?.trim() === "讲解"
+    click($$(".bottom-nav .nav-item").find((b) => b.textContent?.trim() === "语法")!);
+    const libraryTab = $$('.grammar-mode-switch [role="tab"]').find(
+      (button) => button.textContent?.trim() === "语法讲解"
     );
-    click(libraryNav);
+    click(libraryTab);
     expect($(".library")).not.toBeNull();
 
     typeLibraryQuery("bleu");
@@ -611,10 +612,11 @@ describe("复习与 App 中央接线", () => {
 
   test("在阅读器内切语言后返回目录，App 已清空讲解查询", () => {
     act(() => root.render(<App />));
-    const libraryNav = $$(".bottom-nav .nav-item").find(
-      (button) => button.textContent?.trim() === "讲解"
+    click($$(".bottom-nav .nav-item").find((b) => b.textContent?.trim() === "语法")!);
+    const libraryTab = $$('.grammar-mode-switch [role="tab"]').find(
+      (button) => button.textContent?.trim() === "语法讲解"
     );
-    click(libraryNav);
+    click(libraryTab);
 
     typeLibraryQuery("测试");
     const result = $(".library-result-item");

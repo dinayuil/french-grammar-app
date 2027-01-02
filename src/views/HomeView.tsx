@@ -70,31 +70,52 @@ export interface HomeDailyVerbProps {
   onReroll: () => void;
 }
 
+export interface HomeDailyVocabProps {
+  dueCount: number;
+  newDone: number;
+  newLimit: number;
+  onOpen: () => void;
+}
+
 interface Props {
   chapters: Chapter[];
   progress: Progress;
+  mode?: "all" | "dashboard" | "chapters";
   openChapterId?: string;
   openSectionId?: string;
   openLessonId?: string;
   onOpenLesson: (chapterId: string, lessonId: string, sectionId?: string) => void;
   onOpenCards: (chapterId: string, sectionId?: string) => void;
   onOpenReview: () => void;
+  vocabMistakeCount?: number;
+  conjMistakeCount?: number;
+  onOpenVocabMistakes?: () => void;
+  onOpenConjMistakes?: () => void;
   sectionMap?: SectionMap;
   dailyVerb?: HomeDailyVerbProps;
+  dailyVocab?: HomeDailyVocabProps;
 }
 
 export function HomeView({
   chapters,
   progress,
+  mode = "all",
   openChapterId,
   openSectionId,
   openLessonId,
   onOpenLesson,
   onOpenCards,
   onOpenReview,
+  vocabMistakeCount = 0,
+  conjMistakeCount = 0,
+  onOpenVocabMistakes,
+  onOpenConjMistakes,
   sectionMap = SECTION_MAP,
   dailyVerb,
+  dailyVocab,
 }: Props) {
+  const showDashboard = mode === "all" || mode === "dashboard";
+  const showChapters = mode === "all" || mode === "chapters";
   const { locale, t } = useLocale();
   const [openChapter, setOpenChapter] = useState<string | null>(openChapterId ?? null);
   const chapterRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -117,6 +138,7 @@ export function HomeView({
   );
 
   useEffect(() => {
+    if (!showChapters) return;
     if (openChapterId === undefined) {
       setOpenChapter(null);
       return;
@@ -128,11 +150,12 @@ export function HomeView({
       return;
     }
     setOpenChapter(openChapterId);
-  }, [openChapterId, chapters]);
+  }, [showChapters, openChapterId, chapters]);
 
   // 返回主页后只定位一次:优先刚做过的关卡,其次小节,最后章节卡片。
   // 小节现在随大章一起展开,不再需要先打开小节再重试。
   useEffect(() => {
+    if (!showChapters) return;
     if (!openChapterId || openChapter !== openChapterId) return;
     const behavior = prefersReducedMotion() ? "auto" : "smooth";
     const chapterIndex = chapters.findIndex((ch) => ch.id === openChapterId);
@@ -174,6 +197,7 @@ export function HomeView({
     handledOpenChapter.current = openChapterId;
     focusQuietly(toggleRefs.current[openChapterId] ?? null);
   }, [
+    showChapters,
     openChapterId,
     openSectionId,
     openLessonId,
@@ -210,6 +234,23 @@ export function HomeView({
   const reviewCount = Object.keys(progress.mistakes).filter((qid) =>
     playableQuestionIds.has(qid)
   ).length;
+  const reviewBuckets: Array<{
+    key: "grammar" | "vocab" | "conjugation";
+    label: string;
+    count: number;
+    onOpen: () => void;
+  }> = [
+    ...(reviewCount > 0
+      ? [{ key: "grammar" as const, label: t("home.review.grammar"), count: reviewCount, onOpen: onOpenReview }]
+      : []),
+    ...(vocabMistakeCount > 0 && onOpenVocabMistakes
+      ? [{ key: "vocab" as const, label: t("home.review.vocab"), count: vocabMistakeCount, onOpen: onOpenVocabMistakes }]
+      : []),
+    ...(conjMistakeCount > 0 && onOpenConjMistakes
+      ? [{ key: "conjugation" as const, label: t("home.review.conjugation"), count: conjMistakeCount, onOpen: onOpenConjMistakes }]
+      : []),
+  ];
+  const totalMistakes = reviewBuckets.reduce((sum, b) => sum + b.count, 0);
 
   const toggleChapter = (chapterId: string) => {
     setOpenChapter(openChapter === chapterId ? null : chapterId);
@@ -329,9 +370,13 @@ export function HomeView({
     );
   };
 
+  const rootClass = `home${
+    mode === "dashboard" ? " is-dashboard" : mode === "chapters" ? " is-chapters" : ""
+  }`;
+
   return (
-    <div className="home">
-      <div className="home-side">
+    <div className={rootClass}>
+      {showDashboard && <div className="home-side">
         <h1 className="home-greeting">
           {t("home.greeting")}
           <em>français</em>
@@ -372,20 +417,33 @@ export function HomeView({
           <LevelBar xp={progress.xp} />
         </div>
 
-        <button
-          className="btn btn-review"
-          type="button"
-          disabled={reviewCount === 0}
-          onClick={() => onOpenReview()}
-        >
-          <ReviewIcon />
-          <span>{t("home.review")}</span>
-          {reviewCount > 0 && (
-            <span className="review-count">
-              {formatNumber(locale, reviewCount)}
-            </span>
-          )}
-        </button>
+        {dailyVocab && (
+          <section className="home-daily-vocab" aria-label={t("home.dailyVocab.title")}>
+            <div className="home-daily-vocab-head">
+              <span className="home-daily-label">{t("home.dailyVocab.title")}</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-small"
+                onClick={dailyVocab.onOpen}
+              >
+                {t("home.dailyVocab.action")}
+              </button>
+            </div>
+            <div className="home-daily-vocab-stats">
+              <span>
+                {t("home.dailyVocab.due", {
+                  count: formatNumber(locale, dailyVocab.dueCount),
+                })}
+              </span>
+              <span>
+                {t("home.dailyVocab.newToday", {
+                  done: formatNumber(locale, dailyVocab.newDone),
+                  limit: formatNumber(locale, dailyVocab.newLimit),
+                })}
+              </span>
+            </div>
+          </section>
+        )}
 
         {dailyVerb && (
           <section className="home-daily-verb" aria-label={t("conj.daily.title")}>
@@ -437,9 +495,46 @@ export function HomeView({
             </div>
           </section>
         )}
-      </div>
 
-      {!hasPlayableContent ? (
+        <div className="home-review-panel">
+          <button
+            className="btn btn-review"
+            type="button"
+            disabled={totalMistakes === 0}
+            onClick={() => reviewBuckets[0]?.onOpen()}
+          >
+            <ReviewIcon />
+            <span>{t("home.review")}</span>
+            {reviewBuckets.length === 1 && reviewBuckets[0]!.key !== "grammar" && (
+              <span className="home-review-tag">{reviewBuckets[0]!.label}</span>
+            )}
+            {totalMistakes > 0 && (
+              <span className="review-count">
+                {formatNumber(locale, totalMistakes)}
+              </span>
+            )}
+          </button>
+          {reviewBuckets.length >= 2 && (
+            <div className="home-review-buckets" role="group" aria-label={t("home.review")}>
+              {reviewBuckets.map((bucket) => (
+                <button
+                  key={bucket.key}
+                  type="button"
+                  className="home-review-bucket"
+                  onClick={bucket.onOpen}
+                >
+                  <span>{bucket.label}</span>
+                  <span className="home-review-bucket-count">
+                    {formatNumber(locale, bucket.count)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>}
+
+      {showChapters && (!hasPlayableContent ? (
         <div className="empty-state">
           <div className="empty-state-icon">📝</div>
           <div className="empty-state-title">{t("home.empty")}</div>
@@ -532,7 +627,7 @@ export function HomeView({
             );
           })}
         </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -24,6 +24,7 @@ interface Props {
   onUpdatePrefs: (patch: Partial<ConjugationPrefs>) => void;
   onToggleBookmark: (infinitive: string) => void;
   onBack: () => void;
+  backLabel?: string;
   onOpenVerb: (infinitive: string, pronominal?: boolean) => void;
   onPracticeVerb: (infinitive: string, pronominal: boolean, aux?: "avoir" | "etre") => void;
   onStudyTick?: (kind: StudyKind, seconds: number) => void;
@@ -62,6 +63,7 @@ export function ConjugationTableView({
   onUpdatePrefs,
   onToggleBookmark,
   onBack,
+  backLabel,
   onOpenVerb,
   onPracticeVerb,
   onStudyTick,
@@ -209,7 +211,7 @@ export function ConjugationTableView({
     <div className="conj-detail">
       <div className="conj-topbar">
         <button type="button" className="btn btn-secondary btn-small" onClick={onBack}>
-          ← {t("conj.action.backToHub")}
+          ← {backLabel ?? t("conj.action.backToHub")}
         </button>
         <button
           type="button"
